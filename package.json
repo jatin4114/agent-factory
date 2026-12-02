@@ -1,0 +1,38 @@
+{
+  "name": "agent-factory",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Local drag-and-drop factory for teams of AI agents",
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c cyan,magenta \"node --watch-path=server --watch-path=shared --import tsx server/index.ts\" \"vite\"",
+    "build": "vite build",
+    "start": "vite build && tsx server/index.ts",
+    "serve": "tsx server/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "node-cron": "^4.6.0",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/node-cron": "^3.0.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "@xyflow/react": "^12.12.1",
+    "concurrently": "^10.1.0",
+    "lucide-react": "^1.86.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "4.1",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "zustand": "^5.1.0"
+  }
+}

@@ -1,0 +1,284 @@
+// Types shared by the server and the web UI.
+
+export type ProviderKind = 'anthropic' | 'openai' | 'claude-cli';
+
+export interface Provider {
+  id: string;
+  name: string;
+  kind: ProviderKind;
+  baseUrl?: string;
+  apiKey?: string;
+  models: string[];
+  enabled: boolean;
+}
+
+export interface ModelRef {
+  provider: string; // provider id
+  model: string;
+}
+
+export type ApprovalPolicy = 'side-effects' | 'always' | 'never';
+export type OutputFormat = 'text' | 'markdown' | 'json';
+
+export interface AgentConfig {
+  name: string;
+  role: string;
+  instructions: string;
+  model?: ModelRef; // empty = settings.defaultModel
+  tools: string[];
+  temperature: number;
+  maxSteps: number;
+  approval: ApprovalPolicy;
+  outputFormat: OutputFormat;
+  emoji: string;
+  color: string;
+}
+
+export interface AgentDef extends AgentConfig {
+  id: string;
+  description?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type NodeType = 'trigger' | 'agent' | 'supervisor' | 'router' | 'approval' | 'tool' | 'output' | 'note';
+
+export interface RouteDef {
+  id: string;
+  label: string;
+  match: string; // keywords (keyword mode) or description (llm mode)
+}
+
+export interface NodeData {
+  label: string;
+  // trigger
+  mode?: 'manual' | 'schedule';
+  cron?: string;
+  scheduleEnabled?: boolean;
+  defaultInput?: string;
+  inputHint?: string;
+  // agent / supervisor
+  agentId?: string;
+  agent?: AgentConfig;
+  prompt?: string;
+  // router
+  routerMode?: 'llm' | 'keyword';
+  routes?: RouteDef[];
+  routerModel?: ModelRef;
+  // approval
+  message?: string;
+  // tool
+  tool?: string;
+  args?: string;
+  confirm?: boolean;
+  // output
+  saveTo?: string;
+  // note
+  text?: string;
+  [key: string]: unknown;
+}
+
+export interface FlowNode {
+  id: string;
+  type: NodeType;
+  position: { x: number; y: number };
+  data: NodeData;
+  width?: number;
+  height?: number;
+}
+
+export interface FlowEdge {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string | null;
+  targetHandle?: string | null;
+}
+
+export interface Flow {
+  id: string;
+  name: string;
+  description: string;
+  emoji: string;
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+  createdAt: number;
+  updatedAt: number;
+  template?: string;
+}
+
+export type NodeStatus = 'pending' | 'running' | 'waiting' | 'done' | 'skipped' | 'failed' | 'rejected';
+
+export interface Step {
+  ts: number;
+  type: 'llm' | 'tool' | 'delegate' | 'log' | 'error' | 'approval';
+  agent?: string;
+  text?: string;
+  tool?: string;
+  args?: unknown;
+  result?: string;
+  ms?: number;
+}
+
+export interface RunNodeState {
+  status: NodeStatus;
+  input?: string;
+  output?: string;
+  error?: string;
+  route?: string;
+  startedAt?: number;
+  endedAt?: number;
+  steps: Step[];
+}
+
+export type RunStatus = 'running' | 'waiting' | 'done' | 'failed' | 'cancelled';
+
+export interface Run {
+  id: string;
+  flowId: string;
+  flowName: string;
+  flowEmoji: string;
+  status: RunStatus;
+  input: string;
+  trigger: 'manual' | 'schedule' | 'api';
+  dryRun: boolean;
+  startedAt: number;
+  endedAt?: number;
+  nodes: Record<string, RunNodeState>;
+  output?: string;
+  error?: string;
+  snapshot: { nodes: FlowNode[]; edges: FlowEdge[] };
+  usage: { inputTokens: number; outputTokens: number; calls: number };
+  resumes?: number; // times this run was resumed after a restart or retried
+}
+
+export interface Approval {
+  id: string;
+  runId: string;
+  flowName: string;
+  nodeId: string;
+  nodeLabel: string;
+  kind: 'node' | 'tool';
+  title: string;
+  content: string; // editable text (or JSON args for tools)
+  tool?: string;
+  status: 'pending' | 'approved' | 'rejected' | 'expired';
+  key?: string; // stable id so a resumed run re-attaches to the same approval
+  note?: string;
+  createdAt: number;
+  resolvedAt?: number;
+}
+
+export interface CredentialField {
+  key: string;
+  label: string;
+  secret?: boolean;
+  help?: string;
+}
+
+export interface PluginInfo {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  credentials: CredentialField[];
+  docs?: string;
+}
+
+export interface ToolInfo {
+  name: string;
+  description: string;
+  plugin: string;
+  source: 'builtin' | 'custom' | 'mcp';
+  sideEffect: boolean;
+  parameters: Record<string, unknown>;
+  ready: boolean; // credentials present
+  missing: string[];
+}
+
+export interface McpServer {
+  id: string;
+  name: string;
+  enabled: boolean;
+  transport: 'stdio' | 'http';
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
+}
+
+export interface CustomTool {
+  id: string;
+  name: string;
+  description: string;
+  parameters: string; // JSON schema text
+  code: string; // body of async (args, ctx) => {}
+  sideEffect: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Settings {
+  providers: Provider[];
+  defaultModel: ModelRef;
+  credentials: Record<string, string>;
+  mcpServers: McpServer[];
+  claudePath: string;
+  claudeAllowedTools: string;
+  transcription: 'local-whisper' | 'api';
+  whisperModel: string;
+  setupDone: boolean;
+}
+
+export interface OutboxItem {
+  id: string;
+  platform: string;
+  title?: string;
+  content: string;
+  media?: string[];
+  status: 'draft' | 'posted' | 'archived';
+  runId?: string;
+  flowName?: string;
+  createdAt: number;
+  postedAt?: number;
+}
+
+export interface FileEntry {
+  name: string;
+  path: string; // relative to workspace, forward slashes
+  dir: boolean;
+  size: number;
+  mtime: number;
+}
+
+export interface Template {
+  id: string;
+  name: string;
+  emoji: string;
+  description: string;
+  category: string;
+  flow: Pick<Flow, 'name' | 'description' | 'emoji' | 'nodes' | 'edges'>;
+}
+
+export type ServerEvent =
+  | { type: 'run'; run: Run }
+  | { type: 'run-removed'; id: string }
+  | { type: 'approval'; approval: Approval }
+  | { type: 'outbox'; item: OutboxItem }
+  | { type: 'outbox-removed'; id: string }
+  | { type: 'flows' }
+  | { type: 'hello'; at: number };
+
+export const DEFAULT_AGENT: AgentConfig = {
+  name: 'New agent',
+  role: 'Helpful specialist',
+  instructions: 'You are a careful, concise specialist. Do the task you are given and return only the result.',
+  tools: [],
+  temperature: 0.7,
+  maxSteps: 8,
+  approval: 'side-effects',
+  outputFormat: 'markdown',
+  emoji: '🤖',
+  color: '#8b5cf6',
+};
