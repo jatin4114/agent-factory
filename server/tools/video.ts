@@ -180,7 +180,7 @@ export const videoPlugin: Plugin = {
     {
       name: 'video_make_short',
       description:
-        'One step: cut [start,end] from a video, convert to 1080x1920 vertical (blurred background or crop) and burn captions from the source .srt (auto-shifted). Best tool for clipping shorts/reels.',
+        'One step: cut [start,end] from a video, convert to 1080x1920 vertical (blurred background or crop), level the voice to -14 LUFS and burn captions from the source .srt (auto-shifted). Best tool for clipping shorts/reels. Start and end on sentence boundaries so no word is clipped.',
       parameters: schema(
         {
           input: ['string', 'Source video path'],
@@ -190,6 +190,7 @@ export const videoPlugin: Plugin = {
           srt: ['string', 'Source .srt (from transcribe). Omit for no captions'],
           layout: ['string', '"blur" (default, keeps whole frame) or "crop" (fills screen)'],
           caption_style: ['string', '"shorts" (default), "yellow" or "classic"'],
+          normalize: ['boolean', 'Level the voice to -14 LUFS with soft fades at the cut (default true)'],
         },
         ['input', 'start', 'end'],
       ),
@@ -200,7 +201,11 @@ export const videoPlugin: Plugin = {
         if (end <= start) throw new Error('end must be after start');
         const output = outPath(a.output, `outputs/short-${stamp()}.mp4`);
         const tmp = output.replace(/\.mp4$/, '') + '.tmp.mp4';
-        await ffmpeg(['-ss', String(start), '-i', input, '-t', String(end - start), ...verticalFilter(str(a.layout, 'blur')), ...ENC, tmp], { signal: ctx.signal });
+        const dur = end - start;
+        // Soft edges (no click at the cut) and voice levelled to -14 LUFS, the loudness Reels/Shorts/TikTok play at.
+        const level = a.normalize !== false && (await probe(input)).hasAudio;
+        const af = level ? ['-af', `afade=t=in:d=0.04,afade=t=out:st=${Math.max(0, dur - 0.08).toFixed(3)}:d=0.08,loudnorm=I=-14:TP=-1.5:LRA=11`, '-ar', '48000'] : [];
+        await ffmpeg(['-ss', String(start), '-i', input, '-t', String(dur), ...verticalFilter(str(a.layout, 'blur')), ...af, ...ENC, tmp], { signal: ctx.signal });
         if (a.srt) {
           // Chunk on the source timeline first so word timing stays true, then keep what falls inside the cut.
           const segs = chunkSegments(parseSrt(fs.readFileSync(wsPath(str(a.srt)), 'utf8')), 4)
@@ -211,7 +216,7 @@ export const videoPlugin: Plugin = {
           await burn(tmp, clipSrt, output, str(a.caption_style, 'shorts'), ctx.signal);
           fs.rmSync(tmp, { force: true });
         } else fs.renameSync(tmp, output);
-        return `Short saved: ${wsRel(output)} (${(end - start).toFixed(1)}s, 1080x1920)`;
+        return `Short saved: ${wsRel(output)} (${dur.toFixed(1)}s, 1080x1920${level ? ', voice at -14 LUFS' : ''})`;
       },
     },
     {

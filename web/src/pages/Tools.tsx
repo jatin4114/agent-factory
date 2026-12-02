@@ -3,25 +3,31 @@ import { useEffect, useState } from 'react';
 import type { CustomTool, McpServer, PluginInfo, ToolInfo } from '../../../shared/types';
 import { api } from '../api';
 import { useStore } from '../store';
+import { SkillsManager } from '../components/Skills';
+import { useRoute } from '../router';
 import { Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Tabs, Textarea, Toggle, cx } from '../ui';
 
 export default function Tools() {
-  const [tab, setTab] = useState<'plugins' | 'custom' | 'mcp' | 'memory'>('plugins');
+  type T = 'plugins' | 'skills' | 'custom' | 'mcp' | 'memory';
+  const { query } = useRoute();
+  const [tab, setTab] = useState<T>((query.get('tab') as T) || 'plugins');
   return (
     <div>
-      <PageHeader title="Tools & plugins" subtitle="Everything your agents can do. Built-in plugins, your own JavaScript tools, and any MCP server." />
+      <PageHeader title="Tools & plugins" subtitle="Everything your agents can do. Built-in plugins, Claude Code skills, your own JavaScript tools, and any MCP server." />
       <Tabs
-        className="mb-6 max-w-xl"
+        className="mb-6 max-w-2xl"
         value={tab}
         onChange={setTab}
         tabs={[
           { id: 'plugins', label: 'Plugins' },
+          { id: 'skills', label: 'Skills' },
           { id: 'custom', label: 'Custom tools' },
           { id: 'mcp', label: 'MCP servers' },
           { id: 'memory', label: 'Memory' },
         ]}
       />
       {tab === 'plugins' && <Plugins />}
+      {tab === 'skills' && <SkillsManager />}
       {tab === 'custom' && <CustomTools />}
       {tab === 'mcp' && <McpServers />}
       {tab === 'memory' && <Memory />}

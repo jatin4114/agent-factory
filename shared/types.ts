@@ -32,6 +32,15 @@ export interface AgentConfig {
   outputFormat: OutputFormat;
   emoji: string;
   color: string;
+  skills?: string[]; // Claude Code skills (by name) this agent may use; Claude plan engine only
+  shell?: boolean; // let it run commands and edit files in workspace/ (most skills need this)
+}
+
+export interface SkillInfo {
+  name: string;
+  description: string;
+  dir: string;
+  source: 'workspace' | 'user';
 }
 
 export interface AgentDef extends AgentConfig {
@@ -52,9 +61,12 @@ export interface RouteDef {
 export interface NodeData {
   label: string;
   // trigger
-  mode?: 'manual' | 'schedule';
+  mode?: 'manual' | 'schedule' | 'watch';
   cron?: string;
   scheduleEnabled?: boolean;
+  watchFolder?: string; // workspace-relative folder to watch, e.g. inbox/demos
+  watchTypes?: string; // comma-separated extensions, e.g. mp4,mov
+  watchEnabled?: boolean;
   defaultInput?: string;
   inputHint?: string;
   // agent / supervisor
@@ -140,7 +152,7 @@ export interface Run {
   flowEmoji: string;
   status: RunStatus;
   input: string;
-  trigger: 'manual' | 'schedule' | 'api';
+  trigger: 'manual' | 'schedule' | 'api' | 'watch';
   dryRun: boolean;
   startedAt: number;
   endedAt?: number;

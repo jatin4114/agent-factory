@@ -45,6 +45,7 @@ function RunList() {
                   {r.flowName}
                   {r.dryRun && <FlaskConical className="size-3.5 text-sky-300" />}
                   {r.trigger === 'schedule' && <Badge tone="green">scheduled</Badge>}
+                  {r.trigger === 'watch' && <Badge tone="green">new file</Badge>}
                 </div>
                 <div className="truncate text-[12px] text-ink-3">{r.input || '(no input)'}</div>
               </div>

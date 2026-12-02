@@ -6,6 +6,7 @@ import { DEFAULT_AGENT } from '../../shared/types.ts';
 import { bus } from '../bus.ts';
 import { chat, complete, resolveModel, type ChatMessage, type ToolCall, type ToolSpec } from '../llm/index.ts';
 import { ResumeFailed, runClaudeAgent } from '../claude/agent.ts';
+import { skillPlugin } from '../skills.ts';
 import { checkpoints, getSettings, PORT, runs, uid, WORKSPACE, wsPath, wsRel } from '../store.ts';
 import { getTool, makeToolContext } from '../tools/registry.ts';
 import { expireRunApprovals, requestApproval } from './approvals.ts';
@@ -148,6 +149,8 @@ async function runAgent(rc: RunCtx, nodeId: string, label: string, cfg: AgentCon
 
   const system = systemPrompt(cfg, rc, label, workers, specs.length > 0);
   const { provider, model } = resolveModel(cfg.model);
+  if (provider.kind !== 'claude-cli' && (cfg.skills?.length || cfg.shell))
+    addStep(rc, nodeId, { type: 'log', text: `Skills and shell access only work on the Claude plan engine; ${provider.name} runs without them` });
   if (provider.kind === 'claude-cli') return runAgentWithClaude(rc, nodeId, label, cfg, task, workers, ckKey, specs, system, model, unavailable);
   const saved = ckGet(run.id, ckKey);
   const messages: ChatMessage[] = saved ?? [{ role: 'user', content: task || '(no input — use your instructions)' }];
@@ -236,6 +239,13 @@ async function runAgentWithClaude(
   if (cfg.tools.includes('fetch_url')) builtins.push('WebFetch');
   const mcpTools = specs.filter((s) => !(s.name === 'web_search' && builtins.includes('WebSearch')) && !(s.name === 'fetch_url' && builtins.includes('WebFetch')));
 
+  // Claude Code skills: a throwaway plugin folder that links to exactly the chosen skills.
+  const plugin = cfg.skills?.length ? skillPlugin(cfg.skills, randomUUID().slice(0, 8)) : null;
+  if (plugin?.missing.length) addStep(rc, nodeId, { type: 'log', text: `Skills not found, skipped: ${plugin.missing.join(', ')}` });
+  if (plugin?.dirs.length) builtins.push('Skill');
+  // Shell + file tools in workspace/ (what most skills need). Ask once per agent run unless approvals are off.
+  if (cfg.shell && (await shellAllowed(rc, nodeId, label, cfg, task, ckKey, plugin?.dirs ?? []))) builtins.push(...SHELL_TOOLS);
+
   let sid = checkpoints.get(run.id)?.sessions?.[ckKey];
   const resume = !!sid;
   if (resume) addStep(rc, nodeId, { type: 'log', text: 'Resuming the Claude Code session' });
@@ -271,7 +281,9 @@ async function runAgentWithClaude(
     task,
     mcpTools,
     builtins,
-    maxTurns: Math.max(1, cfg.maxSteps || 8) * 2 + 2,
+    pluginDir: plugin?.dirs.length ? plugin.pluginDir : undefined,
+    addDirs: plugin?.dirs,
+    maxTurns: Math.max(1, cfg.maxSteps || 8) * 2 + 2 + (cfg.shell ? 20 : 0),
     sessionId: sid!,
     resume,
     signal: rc.signal,
@@ -293,7 +305,53 @@ async function runAgentWithClaude(
     const fresh = randomUUID();
     ckPatch(run.id, (c) => (c.sessions![ckKey] = fresh), true);
     return runClaudeAgent({ ...opts, sessionId: fresh, resume: false });
+  } finally {
+    plugin?.cleanup();
   }
+}
+
+const SHELL_TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep'];
+
+/** One approval per agent run before it may run commands; remembered across restarts. */
+async function shellAllowed(rc: RunCtx, nodeId: string, label: string, cfg: AgentConfig, task: string, ckKey: string, skillDirs: string[]): Promise<boolean> {
+  if (cfg.approval === 'never') return true;
+  const key = `shell:${ckKey}`;
+  const prev = checkpoints.get(rc.run.id)?.done?.[key];
+  if (prev !== undefined) return prev === 'approved';
+  rc.run.nodes[nodeId].status = 'waiting';
+  rc.run.status = 'waiting';
+  touch(rc.run, true);
+  const a = await requestApproval(
+    {
+      runId: rc.run.id,
+      flowName: rc.flow.name,
+      nodeId,
+      nodeLabel: label,
+      kind: 'tool',
+      tool: 'shell',
+      key,
+      title: `${cfg.name} wants to run commands and edit files on this PC`,
+      content: [
+        `Working folder: ${WORKSPACE}`,
+        cfg.skills?.length ? `Skills: ${cfg.skills.join(', ')}` : '',
+        ...skillDirs.map((d) => `Can read: ${d}`),
+        '',
+        'Approving lets this agent run any command (ffmpeg, python, npm…) for this task without asking again. Rejecting runs it without shell access.',
+        '',
+        `Task:\n${task.slice(0, 1500)}`,
+      ]
+        .filter((l, i) => l || i > 0)
+        .join('\n'),
+    },
+    rc.signal,
+  );
+  rc.run.nodes[nodeId].status = 'running';
+  syncStatus(rc.run);
+  touch(rc.run, true);
+  addStep(rc, nodeId, { type: 'approval', tool: 'shell', text: a.status });
+  if (a.status === 'expired') throw new Error('Cancelled');
+  ckPatch(rc.run.id, (c) => (c.done = { ...(c.done ?? {}), [key]: a.status }), true);
+  return a.status === 'approved';
 }
 
 async function execToolCall(rc: RunCtx, nodeId: string, label: string, cfg: AgentConfig, call: ToolCall, workers: Worker[], ckKey: string, interrupted: boolean): Promise<string> {

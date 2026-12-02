@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { AgentConfig, ModelRef } from '../../../shared/types';
 import { api } from '../api';
 import { useStore } from '../store';
+import { SkillPicker } from './Skills';
 import { Button, Field, Input, Select, Tabs, Textarea, cx } from '../ui';
 
 const COLORS = ['#8b5cf6', '#d946ef', '#f472b6', '#fb7185', '#f59e0b', '#34d399', '#14b8a6', '#38bdf8', '#60a5fa', '#e5e7eb'];
@@ -111,6 +112,8 @@ export function AgentForm({ value, onChange, showTask, task, onTask }: { value: 
   const [assisting, setAssisting] = useState(false);
   const [goal, setGoal] = useState('');
   const toast = useStore((s) => s.toast);
+  const settings = useStore((s) => s.settings);
+  const onClaude = settings?.providers.find((p) => p.id === (value.model?.provider || settings.defaultModel.provider))?.kind === 'claude-cli';
   const set = <K extends keyof AgentConfig>(k: K, v: AgentConfig[K]) => onChange({ ...value, [k]: v });
 
   async function assist() {
@@ -128,7 +131,7 @@ export function AgentForm({ value, onChange, showTask, task, onTask }: { value: 
 
   const tabs: { id: typeof tab; label: string }[] = [
     { id: 'profile', label: 'Profile' },
-    { id: 'tools', label: `Tools${value.tools.length ? ` · ${value.tools.length}` : ''}` },
+    { id: 'tools', label: `Tools${value.tools.length + (value.skills?.length ?? 0) ? ` · ${value.tools.length + (value.skills?.length ?? 0)}` : ''}` },
     { id: 'model', label: 'Model' },
   ];
   if (showTask) tabs.push({ id: 'task', label: 'Task' });
@@ -177,7 +180,12 @@ export function AgentForm({ value, onChange, showTask, task, onTask }: { value: 
           </div>
         </div>
       )}
-      {tab === 'tools' && <ToolPicker value={value.tools} onChange={(t) => set('tools', t)} />}
+      {tab === 'tools' && (
+        <div className="space-y-5">
+          <SkillPicker value={value.skills ?? []} onChange={(v) => set('skills', v)} shell={!!value.shell} onShell={(v) => set('shell', v)} onClaude={onClaude} />
+          <ToolPicker value={value.tools} onChange={(t) => set('tools', t)} />
+        </div>
+      )}
       {tab === 'model' && (
         <div className="space-y-4">
           <Field label="Model" hint="Leave on Default to follow Settings. Mix models: cheap/local for drafts, strong for leads.">

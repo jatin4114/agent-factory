@@ -394,6 +394,233 @@ const RAW: Template[] = [
       edges: [E('trigger', 'router'), E('router', 'script', 'route-video'), E('router', 'thread', 'route-post'), E('router', 'spec', 'route-app'), E('script', 'out'), E('thread', 'out'), E('spec', 'out')],
     },
   },
+  {
+    id: 'outlier-scout',
+    name: 'Outlier Scout',
+    emoji: '📈',
+    category: 'Content',
+    description: 'Finds short videos in your niche that beat their creator\'s usual views this week, explains the hook and format, then writes hooks for you.',
+    flow: {
+      name: 'Outlier Scout',
+      emoji: '📈',
+      description: 'What is over-performing in my niche this week, why, and how I can use it.',
+      nodes: [
+        N('trigger', 'trigger', 0, 120, { label: 'Niche', mode: 'manual', inputHint: 'Your niche, e.g. "AI tools for creators"', defaultInput: 'AI tools for solo creators' }),
+        N('scout', 'agent', 320, 80, {
+          label: 'Outlier scout',
+          prompt: 'Niche: {{input}}\nToday: {{date}}',
+          agent: A({
+            name: 'Outlier Scout',
+            role: 'short-form trend analyst',
+            emoji: '📈',
+            color: '#34d399',
+            tools: ['web_search', 'fetch_url', 'reddit_search'],
+            maxSteps: 14,
+            temperature: 0.3,
+            instructions:
+              'Find up to 10 short videos (Instagram Reels, YouTube Shorts, TikTok) in the niche, posted in the last 7 days, whose views are far above that creator\'s usual. Outlier score = this video\'s views ÷ the median views of the creator\'s recent videos.\n\nHonesty rules: only report numbers you saw on a page you opened, and link that page. If a platform hides view counts or you could not check the creator\'s usual views, write "not verified" instead of guessing. Fewer real results beat ten invented ones.\n\nFor each video: link, creator, views and usual views (with source), outlier score, the hook (first line said or shown), the format (talking head, screen recording, list, before/after…), and why it worked in one sentence.\n\nEnd with the 3 patterns that repeat across the winners.',
+          }),
+        }),
+        N('hooks', 'agent', 660, 80, {
+          label: 'Hook writer',
+          prompt: 'Outlier report:\n{{node.Outlier scout}}',
+          agent: A({
+            name: 'Hook Writer',
+            role: 'short-form hook writer',
+            emoji: '🪝',
+            color: '#f472b6',
+            tools: ['recall'],
+            maxSteps: 4,
+            instructions: `${VOICE}\n\nUsing the 3 patterns in the report, write 5 reel ideas for this creator. For each: the hook (under 12 words, said in the first 2 seconds), the format, a 3-beat outline, and which outlier it borrows from. Adapt the pattern; never copy another creator's script. Return the report's table first, then your 5 ideas.`,
+          }),
+        }),
+        N('out', 'output', 1000, 120, { label: 'Save report', saveTo: 'outputs/outliers-{stamp}.md' }),
+      ],
+      edges: [E('trigger', 'scout'), E('scout', 'hooks'), E('hooks', 'out')],
+    },
+  },
+  {
+    id: 'trial-reel-judge',
+    name: 'Trial Reel Judge',
+    emoji: '⚖️',
+    category: 'Content',
+    description: 'Paste the stats of two trial reels (A/B). It picks a winner on retention, shares and saves, says if it\'s too early to tell, and suggests the next test.',
+    flow: {
+      name: 'Trial Reel Judge',
+      emoji: '⚖️',
+      description: 'Compare two versions of a reel on the numbers that matter.',
+      nodes: [
+        N('trigger', 'trigger', 0, 120, {
+          label: 'Both versions',
+          mode: 'manual',
+          inputHint: 'For A and B: hook, hours since posting, views, avg watch time, % watched to the end (or skip rate), shares, saves, comments, likes, follows',
+          defaultInput:
+            'A: hook "I fired my editor and hired 4 AI agents" — 24h, 3,100 views, avg watch 6.1s of 28s, 21% watched to end, 38 shares, 61 saves, 14 comments, 190 likes, 9 follows\nB: hook "This is my whole AI content team" — 24h, 2,700 views, avg watch 8.4s of 28s, 33% watched to end, 22 shares, 95 saves, 31 comments, 160 likes, 12 follows',
+        }),
+        N('judge', 'agent', 320, 80, {
+          label: 'Analyst',
+          prompt: '{{input}}',
+          agent: A({
+            name: 'Reel Analyst',
+            role: 'short-form performance analyst',
+            emoji: '📊',
+            color: '#60a5fa',
+            tools: ['remember'],
+            maxSteps: 4,
+            temperature: 0.2,
+            instructions:
+              'Compare version A and B of a reel. Work per 1,000 views so different reach is fair.\n\nRank signals in this order: hold (avg watch time and % watched to the end), shares, saves, follows, then comments and likes. Comments alone are a weak signal: one controversial line can inflate them.\n\nIf either version has under ~1,000 views or under 24 hours, or the difference is small (under ~15% on the top signals), say it is too early or too close to call instead of naming a winner.\n\nReply with: a table of the per-1,000 numbers, the winner (or "no clear winner") in one sentence with the reason, what the winning hook did differently, and one next test that changes only one thing. Save the lesson in one line with remember (key "reel_lessons", append true).',
+          }),
+        }),
+        N('out', 'output', 660, 120, { label: 'Verdict', saveTo: 'outputs/trial-reels-{stamp}.md' }),
+      ],
+      edges: [E('trigger', 'judge'), E('judge', 'out')],
+    },
+  },
+  {
+    id: 'demo-launch-kit',
+    name: 'Demo Launch Kit',
+    emoji: '🎥',
+    category: 'Apps',
+    description: 'Drop a screen-recorded product demo (e.g. from Recordly) into workspace/inbox/demos and get vertical teaser clips, a cover frame, an X thread and a LinkedIn post.',
+    flow: {
+      name: 'Demo Launch Kit',
+      emoji: '🎥',
+      description: 'A finished demo video in, clips and launch posts out.',
+      nodes: [
+        N('trigger', 'trigger', 0, 220, {
+          label: 'New demo video',
+          mode: 'watch',
+          watchFolder: 'inbox/demos',
+          watchTypes: 'mp4, mov, webm',
+          watchEnabled: false,
+          inputHint: 'Product name + one-line pitch, then the demo file path',
+          defaultInput: 'Product: (name) — (one-line pitch, who it is for)\nDemo video: {{file}}',
+        }),
+        N('analyst', 'agent', 300, 200, {
+          label: 'Demo analyst',
+          prompt: '{{input}}',
+          agent: A({
+            name: 'Demo Analyst',
+            role: 'product demo analyst',
+            emoji: '🔬',
+            color: '#38bdf8',
+            tools: ['video_probe', 'transcribe'],
+            maxSteps: 5,
+            temperature: 0.3,
+            instructions:
+              'Probe the demo video, then transcribe it. Many screen recordings have no voice: if the transcript is empty, say so and work from the product line in the input.\n\nReturn a demo brief: the product in one sentence, the 3 strongest moments with exact start/end seconds (each 8-30 s, starting and ending on a full sentence or a clear visual beat), the best cover-frame second, and the 3 benefits a viewer sees. Never invent features that are not in the input or the transcript.',
+          }),
+        }),
+        N('clips', 'agent', 640, 60, {
+          label: 'Clip maker',
+          prompt: 'Demo brief:\n{{node.Demo analyst}}\n\nOriginal input:\n{{trigger}}',
+          agent: A({
+            name: 'Clip Maker',
+            role: 'short-form video editor',
+            emoji: '✂️',
+            color: '#f472b6',
+            tools: ['video_make_short', 'video_thumbnail'],
+            maxSteps: 6,
+            instructions:
+              'Make up to 3 vertical teaser clips from the moments in the brief with video_make_short (layout "blur" keeps the whole screen readable; pass the .srt from the transcript if there is one). Save to outputs/demo-clips/. Then grab one cover frame with video_thumbnail. Return the list of files with one line each on what the clip shows.',
+          }),
+        }),
+        N('x', 'agent', 640, 240, {
+          label: 'X writer',
+          prompt: 'Demo brief:\n{{node.Demo analyst}}',
+          agent: platformWriter('X', 'X Writer', '𝕏', '#e5e7eb', 'Write a 4-6 post launch thread for this product. Post 1 shows the result the viewer gets (not the feature list) in under 240 chars. One idea per post, ≤ 270 chars each, no hashtags, last post has the CTA. Mark where the demo clip goes with [clip]. Separate posts with a line containing only ---.'),
+        }),
+        N('li', 'agent', 640, 420, {
+          label: 'LinkedIn writer',
+          prompt: 'Demo brief:\n{{node.Demo analyst}}',
+          agent: platformWriter('LinkedIn', 'LinkedIn Writer', '💼', '#60a5fa', 'Write one LinkedIn launch post (120-200 words): the problem in the first line, what the demo shows, one honest limitation or "who it is not for", and a question at the end. Max 3 hashtags.'),
+        }),
+        N('out', 'output', 980, 240, { label: 'Launch kit', saveTo: 'outputs/demo-launch-{stamp}.md' }),
+      ],
+      edges: [E('trigger', 'analyst'), E('analyst', 'clips'), E('analyst', 'x'), E('analyst', 'li'), E('clips', 'out'), E('x', 'out'), E('li', 'out')],
+    },
+  },
+  {
+    id: 'reel-editor',
+    name: 'Reel Editor (skill)',
+    emoji: '🎞️',
+    category: 'Video',
+    description: 'A face-cam clip plus your script in, an edited 1080x1920 reel out: dead air cut, graded, word-synced kinetic captions, SFX. Uses the reel-edit skill, plus the effects skill if you ask for effects.',
+    flow: {
+      name: 'Reel Editor',
+      emoji: '🎞️',
+      description: 'Edits a talking-head reel with the reel-edit skill.',
+      nodes: [
+        N('trigger', 'trigger', 0, 120, {
+          label: 'Clip + script',
+          mode: 'manual',
+          inputHint: 'Clip path in workspace (e.g. inbox/IMG_1234.MOV) and the script you said',
+          defaultInput: 'Clip: inbox/IMG_1234.MOV\nReel name: reel-01\nScript:\n(paste what you said, line by line)',
+        }),
+        N('editor', 'agent', 320, 80, {
+          label: 'Reel editor',
+          prompt: '{{input}}\n\nWorkspace folder: {{workspace}}',
+          agent: A({
+            name: 'Reel Editor',
+            role: 'short-form video editor',
+            emoji: '🎞️',
+            color: '#f472b6',
+            tools: [],
+            skills: ['reel-edit', 'effects'],
+            shell: true,
+            model: { provider: 'claude-cli', model: 'sonnet' },
+            maxSteps: 40,
+            temperature: 0.3,
+            instructions:
+              'Edit the reel with the reel-edit skill. Work in reels/<reel name>/ inside the workspace folder, with the clip path resolved inside the workspace. Follow the skill exactly, including its Windows notes. Render once at the end. If the input also asks for effects (orbit, spotlight, checklist…), add them to the rendered reel afterwards with the effects skill.\n\nReturn: the rendered file path, the reel length, and anything you could not verify (for example, if whisper-cli was missing so the cut was not checked by transcript).',
+          }),
+        }),
+        N('out', 'output', 660, 120, { label: 'Edit report' }),
+      ],
+      edges: [E('trigger', 'editor'), E('editor', 'out')],
+    },
+  },
+  {
+    id: 'reel-effects',
+    name: 'Reel Effects (skill)',
+    emoji: '✨',
+    category: 'Video',
+    description: 'Add face-tracked effects to a talking-head video (orbit, spotlight, checklist, comment box, punch-in zoom and 46 more). Uses the effects Claude Code skill; checks still frames before the full render.',
+    flow: {
+      name: 'Reel Effects',
+      emoji: '✨',
+      description: 'Your video plus the effects you want, back as a finished draft to watch before posting.',
+      nodes: [
+        N('trigger', 'trigger', 0, 120, {
+          label: 'Video + effects',
+          mode: 'manual',
+          inputHint: 'Video path in workspace, then the effects you want and when',
+          defaultInput: 'Video: inbox/my-reel.mp4\nEffects:\n- lean-in on the word "agents"\n- spotlight with the word FOCUS for the last 3 seconds\n- todo checklist: Research | Edit | Post, ticking as I say each one',
+        }),
+        N('fx', 'agent', 320, 80, {
+          label: 'Effects artist',
+          prompt: '{{input}}\n\nWorkspace folder: {{workspace}}',
+          agent: A({
+            name: 'Effects Artist',
+            role: 'motion graphics editor',
+            emoji: '✨',
+            color: '#d946ef',
+            tools: [],
+            skills: ['effects'],
+            shell: true,
+            model: { provider: 'claude-cli', model: 'sonnet' },
+            maxSteps: 30,
+            temperature: 0.3,
+            instructions:
+              'Add the requested effects with the effects skill. Resolve the video path inside the workspace folder. Use word timings when the request names a word. Keep each effect 1.5-4 s. Always check still frames before the full render and fix anything that covers the face, is cut off or is hard to read. On Windows use .venv\Scripts\python.exe.\n\nSave the result to outputs/effects/ and return: the file path, a table of effect · start · end · text, and anything you changed from the request and why.',
+          }),
+        }),
+        N('out', 'output', 660, 120, { label: 'Draft ready' }),
+      ],
+      edges: [E('trigger', 'fx'), E('fx', 'out')],
+    },
+  },
 ];
 
 /** Space each lead's workers evenly under it so 256px agent cards never overlap. */

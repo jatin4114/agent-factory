@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react';
-import { Check, Clock, Flag, GitBranch, Hand, Loader2, Play, ShieldCheck, StickyNote, Wrench, X, Crown, Users, SkipForward } from 'lucide-react';
+import { Check, Clock, Flag, FolderInput, GitBranch, Hand, Loader2, Play, ShieldCheck, StickyNote, Wrench, X, Crown, Users, SkipForward } from 'lucide-react';
 import { createContext, memo, useContext, type ReactNode } from 'react';
 import type { NodeData, NodeType, Run, RunNodeState, ToolInfo } from '../../../shared/types';
 import { cx } from '../ui';
@@ -98,11 +98,17 @@ const outHandle = <Handle type="source" position={Position.Right} id="out" />;
 
 export const TriggerNode = memo(function TriggerNode({ id, data, selected }: NodeProps<FNode>) {
   const sched = data.mode === 'schedule';
+  const watch = data.mode === 'watch';
   return (
     <Shell id={id} selected={selected} accent="#22c55e" width={220}>
-      <Header id={id} icon={sched ? <Clock /> : <Play />} title={data.label} kind={sched ? 'Schedule' : 'Manual trigger'} accent="#22c55e" />
+      <Header id={id} icon={sched ? <Clock /> : watch ? <FolderInput /> : <Play />} title={data.label} kind={sched ? 'Schedule' : watch ? 'Watch folder' : 'Manual trigger'} accent="#22c55e" />
       <div className="px-3 pb-3 pt-2 text-[11.5px] text-ink-3">
-        {sched ? (
+        {watch ? (
+          <span className="flex items-center gap-1.5">
+            <code className="truncate rounded bg-white/5 px-1.5 py-0.5 text-ink-2">{data.watchFolder || 'inbox'}</code>
+            {data.watchEnabled ? <span className="shrink-0 text-emerald-400">● on</span> : <span className="shrink-0">○ off</span>}
+          </span>
+        ) : sched ? (
           <span className="flex items-center gap-1.5">
             <code className="rounded bg-white/5 px-1.5 py-0.5 text-ink-2">{data.cron}</code>
             {data.scheduleEnabled ? <span className="text-emerald-400">● on</span> : <span>○ off</span>}
@@ -139,6 +145,20 @@ export const AgentNode = memo(function AgentNode({ id, data, selected, type }: N
               );
             })}
             {toolNames.length > 4 && <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-ink-3">+{toolNames.length - 4}</span>}
+          </div>
+        )}
+        {(a?.skills?.length || a?.shell) && (
+          <div className="flex flex-wrap gap-1">
+            {a?.skills?.map((s) => (
+              <span key={s} className="rounded-md bg-violet-500/15 px-1.5 py-0.5 font-mono text-[10px] text-violet-200" title="Claude Code skill">
+                ✦ {s}
+              </span>
+            ))}
+            {a?.shell && (
+              <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300" title="Can run commands in workspace/">
+                shell
+              </span>
+            )}
           </div>
         )}
         <div className="flex items-center gap-2 text-[10.5px] text-ink-3">

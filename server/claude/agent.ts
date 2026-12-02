@@ -14,6 +14,8 @@ export interface ClaudeAgentOpts {
   task: string;
   mcpTools: ToolSpec[];
   builtins: string[]; // Claude Code built-in tools to allow, e.g. WebSearch
+  pluginDir?: string; // a plugin folder holding the agent's chosen skills
+  addDirs?: string[]; // extra folders the file tools may read (the skills' own files)
   maxTurns: number;
   sessionId: string;
   resume: boolean;
@@ -47,6 +49,8 @@ export async function runClaudeAgent(o: ClaudeAgentOpts): Promise<string> {
     '--mcp-config', mcpFile,
     '--permission-mode', 'dontAsk',
     '--max-turns', String(Math.max(2, o.maxTurns)),
+    ...(o.pluginDir ? ['--plugin-dir', o.pluginDir] : []),
+    ...(o.addDirs?.length ? ['--add-dir', ...o.addDirs] : []),
     ...(allowed.length ? ['--allowedTools', allowed.join(',')] : []),
     ...(o.resume ? ['--resume', o.sessionId] : ['--session-id', o.sessionId]),
   ];

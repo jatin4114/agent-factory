@@ -118,9 +118,24 @@ function TriggerForm({ d, set }: { d: NodeData; set: (p: Partial<NodeData>) => v
           tabs={[
             { id: 'manual', label: 'When I click Run' },
             { id: 'schedule', label: 'On a schedule' },
+            { id: 'watch', label: 'When a file arrives' },
           ]}
         />
       </Field>
+      {d.mode === 'watch' && (
+        <div className="space-y-3 rounded-xl border border-line bg-black/20 p-3">
+          <Field label="Folder to watch" hint="Inside workspace/. Point your screen recorder's or phone sync's export folder here.">
+            <Input className="font-mono" value={d.watchFolder ?? 'inbox'} onChange={(e) => set({ watchFolder: e.target.value })} />
+          </Field>
+          <Field label="File types" hint="Comma-separated. Empty = any file.">
+            <Input className="font-mono" placeholder="mp4, mov" value={d.watchTypes ?? ''} onChange={(e) => set({ watchTypes: e.target.value })} />
+          </Field>
+          <div className="text-[11.5px] text-ink-3">
+            Each new file starts one run once it has finished copying. Write <code>{'{{file}}'}</code> in the input below to place its path; otherwise it's added at the end. Runs while the app is open.
+          </div>
+          <Toggle checked={!!d.watchEnabled} onChange={(v) => set({ watchEnabled: v })} label={d.watchEnabled ? 'Watching' : 'Not watching'} />
+        </div>
+      )}
       {d.mode === 'schedule' && (
         <div className="space-y-3 rounded-xl border border-line bg-black/20 p-3">
           <Field label="Cron" hint="min hour day month weekday · runs while the app is open on this PC">
@@ -136,7 +151,7 @@ function TriggerForm({ d, set }: { d: NodeData; set: (p: Partial<NodeData>) => v
           <Toggle checked={!!d.scheduleEnabled} onChange={(v) => set({ scheduleEnabled: v })} label={d.scheduleEnabled ? 'Schedule is ON' : 'Schedule is off'} />
         </div>
       )}
-      <Field label={d.mode === 'schedule' ? 'Input for scheduled runs' : 'Default input'} hint="Pre-filled when you click Run. Agents get it as {{input}} / {{trigger}}.">
+      <Field label={d.mode === 'schedule' ? 'Input for scheduled runs' : d.mode === 'watch' ? 'Input for each new file' : 'Default input'} hint="Pre-filled when you click Run. Agents get it as {{input}} / {{trigger}}.">
         <Textarea autoGrow rows={4} value={d.defaultInput ?? ''} onChange={(e) => set({ defaultInput: e.target.value })} />
       </Field>
       <Field label="Input hint">

@@ -18,6 +18,7 @@ Drag agents onto a canvas, give each one tools, wire in a team lead that delegat
 - **Runs on a Claude subscription, no API key.** Each agent runs as a Claude Code session. The factory's own tools reach it through a per-agent MCP endpoint served by the app.
 - **Human in the loop.** Anything that posts, sends or spends waits for your approval, and you can edit the content before it goes on.
 - **Resumable runs.** Close the app mid-run and it picks up where it stopped: checkpointed agent state, re-attached approvals, and no repeated side effects.
+- **Claude Code skills.** Give an agent any skill (a folder with a `SKILL.md` and scripts), from `~/.claude/skills` or installed from a GitHub link, plus optional shell access that you approve once per run.
 - **Real tools.** ffmpeg + Whisper video editing (one call turns a long video into a captioned 9:16 short), social posting APIs, web research, sandboxed files, long-term memory, an app builder, custom JS tools and any MCP server.
 
 ## Architecture
@@ -73,7 +74,7 @@ No model yet? **Dry run** walks the whole graph without calling anything.
 - **Approval**: pauses; you edit the content in **Approvals** (or the run panel) and the edited text flows on.
 - **Action**: calls one tool directly with JSON args.
 - **Output**: final result, optionally saved to `workspace/outputs/…`.
-- **Trigger**: manual, or a cron schedule (runs while the app is open).
+- **Trigger**: manual, a cron schedule, or a watched folder (each new file in e.g. `workspace/inbox/demos` starts a run). Schedules and watches run while the app is open.
 
 Runs survive the app closing: on the next start, unfinished runs (up to a week old) pick up where they stopped. Finished steps are kept, agents continue from their last checkpoint, and waiting approvals are still there. If the app closed while a posting/sending tool was running, you're asked before it is repeated. Failed or cancelled runs have **Retry from failure**, which keeps finished steps.
 
@@ -85,10 +86,11 @@ Every tool that posts, sends or spends (`post_*`, `http_request`, `build_app`, M
 |---|---|
 | Web | `web_search` (Tavily → Brave → DuckDuckGo), `fetch_url`, `hackernews_top`, `http_get`, `http_request` |
 | Files / Memory | `list_files`, `read_file`, `write_file` (sandboxed to `workspace/`), `remember`, `recall` |
-| Video (ffmpeg + Whisper) | `transcribe`, `video_make_short` (cut + 9:16 + burned captions in one step), `video_cut`, `video_vertical`, `video_burn_captions`, `video_remove_silence`, `video_concat`, `video_add_music`, `video_thumbnail`, `extract_audio`, `video_probe` |
+| Video (ffmpeg + Whisper) | `transcribe`, `video_make_short` (cut + 9:16 + voice levelled to -14 LUFS + burned captions in one step), `video_cut`, `video_vertical`, `video_burn_captions`, `video_remove_silence`, `video_concat`, `video_add_music`, `video_thumbnail`, `extract_audio`, `video_probe` |
 | Images & voice | `generate_image`, `text_to_speech` (OpenAI, or free offline Windows voice) |
 | Social | `save_to_outbox`, `post_x`, `post_threads`, `post_instagram`, `post_reddit`, `post_bluesky`, `reddit_search`, `reddit_top` |
 | App builder | `build_app` (Claude Code in `workspace/apps/<name>`) |
+| Claude Code skills | Any skill folder (`SKILL.md` + scripts) in `~/.claude/skills` or installed from GitHub in **Tools → Skills**. Pick them per agent in its Tools tab, with optional shell and file access. Needs the Claude plan engine. |
 | Custom | JavaScript tools you write in **Tools → Custom tools** |
 | MCP | Any MCP server (stdio or HTTP) in **Tools → MCP servers**; e.g. Postiz/Ayrshare MCP for 20+ social networks |
 
@@ -96,7 +98,7 @@ Put brand voice and audience in **Tools → Memory** (`brand_voice`, `audience`)
 
 ## Templates
 
-Research Brief · Content Studio · Shorts Factory · App Launchpad · Social Autopilot (daily) · Reddit Listener · Idea Triage. Or describe what you want on the Home page and the **Architect** designs the team.
+Research Brief · Content Studio · Shorts Factory · App Launchpad · Social Autopilot (daily) · Reddit Listener · Idea Triage · Outlier Scout (videos beating their creator's usual views, with sources) · Trial Reel Judge (A/B verdict on hold, shares and saves) · Demo Launch Kit (watches `inbox/demos` for a screen-recorded demo, e.g. from [Recordly](https://github.com/webadderallorg/Recordly), and turns it into clips and launch posts) · Reel Editor (uses the [reel-edit](https://github.com/Aadi1659/reel-edit-skill) skill) · Reel Effects (51 face-tracked effects via the `effects` skill). Skill templates need those skills in `~/.claude/skills`. Or describe what you want on the Home page and the **Architect** designs the team.
 
 ## Platform notes
 

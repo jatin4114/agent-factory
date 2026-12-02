@@ -11,6 +11,7 @@ import { isValidCron, nextRuns, syncSchedules } from './scheduler.ts';
 import { agents, approvals, customTools, flows, flushAll, getSettings, outbox, PORT, ROOT, runs, saveSettings, uid, WORKSPACE, wsPath, wsRel } from './store.ts';
 import { mountBridge } from './claude/bridge.ts';
 import { claudeCandidates, claudeVersion, findClaude } from './claude/cli.ts';
+import { installSkills, listSkills } from './skills.ts';
 import { templates } from './templates.ts';
 import { readMemory, writeMemory } from './tools/files.ts';
 import { getTool, makeToolContext, mcpStatus, pluginInfos, refreshMcp, toolInfos } from './tools/registry.ts';
@@ -165,6 +166,19 @@ app.post('/api/agents', (req, res) => {
 app.delete('/api/agents/:id', (req, res) => res.json({ ok: agents.remove(p(req, 'id')) }));
 
 // ---------- tools ----------
+// ---------- Claude Code skills ----------
+app.get('/api/skills', (_q, r) => r.json(listSkills()));
+app.post(
+  '/api/skills/install',
+  h(async (req, res) => {
+    try {
+      res.json(await installSkills(String(req.body?.url ?? '')));
+    } catch (e) {
+      res.status(400).json({ error: (e as Error).message });
+    }
+  }),
+);
+
 app.get('/api/custom-tools', (_q, r) => r.json(customTools.all()));
 app.post('/api/custom-tools', (req, res) => {
   const body = req.body as Partial<CustomTool>;

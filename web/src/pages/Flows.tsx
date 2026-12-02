@@ -1,4 +1,4 @@
-import { Clock, Copy, MoreHorizontal, Play, Plus, Trash2, Workflow } from 'lucide-react';
+import { Clock, Copy, MoreHorizontal, Play, Plus, Trash2, Workflow, FolderInput } from 'lucide-react';
 import { useState } from 'react';
 import type { Flow, Run } from '../../../shared/types';
 import { api, timeAgo } from '../api';
@@ -96,6 +96,11 @@ export default function Flows() {
                     </Badge>
                   ) : (
                     <span>Never run</span>
+                  )}
+                  {trig?.data.mode === 'watch' && trig.data.watchEnabled && (
+                    <Badge tone="green">
+                      <FolderInput className="size-3" /> {trig.data.watchFolder || 'inbox'}
+                    </Badge>
                   )}
                   {sched && (
                     <Badge tone="green">
