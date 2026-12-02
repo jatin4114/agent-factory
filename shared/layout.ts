@@ -34,7 +34,7 @@ export function autoLayout(nodes: FlowNode[], edges: FlowEdge[], gapX = 330, gap
   }
   for (const [sup, ws] of bySup) {
     const p = pos.get(sup) ?? { x: 0, y: 0 };
-    const w = 240;
+    const w = 290; // agent cards are 256px wide
     ws.forEach((n, i) => pos.set(n.id, { x: p.x + (i - (ws.length - 1) / 2) * w, y: Math.max(bottom, p.y + 260) }));
   }
   return nodes.map((n) => (pos.has(n.id) ? { ...n, position: pos.get(n.id)! } : n));

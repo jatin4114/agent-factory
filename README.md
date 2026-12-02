@@ -1,8 +1,41 @@
 # 🏭 Agent Factory
 
-A local, drag-and-drop factory for teams of AI agents. You design a team on a canvas (agents, a team lead that delegates, routers, approvals, actions), give each agent tools, and run it on demand or on a schedule. Nothing is hosted: it runs on your PC and keeps everything in `data/` and `workspace/`.
+**Build teams of AI agents on a canvas and run them on your own PC, on your Claude Pro/Max plan.**
 
-See [PLAN.md](PLAN.md) for the research and design behind it.
+Drag agents onto a canvas, give each one tools, wire in a team lead that delegates, add approval gates, and run the team on demand or on a schedule. It's built for one person's day-to-day work: content creation, video editing, building small apps and marketing them on X, Threads, Instagram and Reddit. Nothing is hosted; everything stays in `data/` and `workspace/`.
+
+![Team editor: a daily social-media team with a team lead delegating to four platform writers](docs/editor.png)
+
+| Home: describe a team or start from a template | Settings: one click to run on your Claude plan |
+|---|---|
+| ![Home page](docs/dashboard.png) | ![Settings page](docs/settings.png) |
+
+## Highlights
+
+- **Visual team builder.** React Flow canvas with drag-and-drop, undo/redo, copy/paste, auto-layout, and an inspector for each agent's instructions, model, tools and approval policy.
+- **Architect.** Describe what you want in plain words and it drafts the whole team: agents, tools, routing and approval steps.
+- **Team leads that delegate.** Workers wired to a lead become its tools. The lead plans, sends work out in parallel, reviews it, and delivers.
+- **Runs on a Claude subscription, no API key.** Each agent runs as a Claude Code session. The factory's own tools reach it through a per-agent MCP endpoint served by the app.
+- **Human in the loop.** Anything that posts, sends or spends waits for your approval, and you can edit the content before it goes on.
+- **Resumable runs.** Close the app mid-run and it picks up where it stopped: checkpointed agent state, re-attached approvals, and no repeated side effects.
+- **Real tools.** ffmpeg + Whisper video editing (one call turns a long video into a captioned 9:16 short), social posting APIs, web research, sandboxed files, long-term memory, an app builder, custom JS tools and any MCP server.
+
+## Architecture
+
+```
+React UI (Vite, React Flow, Zustand)  ──REST + SSE──▶  Express API (Node 22, TypeScript)
+                                                         │
+                     ┌───────────────────────────────────┼──────────────────────────┐
+                     ▼                                   ▼                          ▼
+           Graph runner                           Model providers              Tool registry
+   parallel ready-queue, routers,        Claude Code (claude -p, stream-json)   web · files · memory
+   team leads, approvals, checkpoints    Anthropic · OpenAI-compatible · Ollama  video · social · media
+                     │                                   │                       custom JS · MCP clients
+                     └──── per-agent MCP endpoint ◀──────┘
+                           (factory tools exposed to Claude Code)
+```
+
+Storage is plain JSON files with debounced atomic writes; there's no database to install. See [PLAN.md](PLAN.md) for the research and design decisions behind it.
 
 ## Start
 
@@ -76,3 +109,7 @@ Research Brief · Content Studio · Shorts Factory · App Launchpad · Social Au
 
 - `data/` — settings (API keys, stored only here), teams, agents, runs, approvals, outbox, memory. Git-ignored.
 - `workspace/` — `inbox/` (drop videos here or use **Files → Upload**), `outputs/`, `media/`, `apps/`. Git-ignored.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -18,7 +18,7 @@ const platformWriter = (platform: string, name: string, emoji: string, color: st
     instructions: `You turn source material into native ${platform} content.\n\n${rules}\n\n${VOICE}\n\nWhen the post is ready, call save_to_outbox with platform "${platform.toLowerCase()}". Then return the final post text.`,
   });
 
-export const templates: Template[] = [
+const RAW: Template[] = [
   {
     id: 'research-brief',
     name: 'Research Brief',
@@ -395,3 +395,20 @@ export const templates: Template[] = [
     },
   },
 ];
+
+/** Space each lead's workers evenly under it so 256px agent cards never overlap. */
+function spaceWorkers(t: Template): Template {
+  const { nodes, edges } = t.flow;
+  const bySup = new Map<string, string[]>();
+  for (const e of edges) if (e.sourceHandle === 'team') bySup.set(e.source, [...(bySup.get(e.source) ?? []), e.target]);
+  const pos = new Map<string, { x: number; y: number }>();
+  for (const [sup, ids] of bySup) {
+    const s = nodes.find((n) => n.id === sup);
+    if (!s) continue;
+    const ws = nodes.filter((n) => ids.includes(n.id)).sort((a, b) => a.position.x - b.position.x);
+    ws.forEach((n, i) => pos.set(n.id, { x: s.position.x + (i - (ws.length - 1) / 2) * 290, y: n.position.y }));
+  }
+  return { ...t, flow: { ...t.flow, nodes: nodes.map((n) => (pos.has(n.id) ? { ...n, position: pos.get(n.id)! } : n)) } };
+}
+
+export const templates: Template[] = RAW.map(spaceWorkers);
