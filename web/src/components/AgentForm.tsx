@@ -1,13 +1,13 @@
-import { Check, Search, Sparkles, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { Check, MagnifyingGlass, Sparkle, Warning, ShieldWarning } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import type { AgentConfig, ModelRef } from '../../../shared/types';
 import { api } from '../api';
 import { useStore } from '../store';
 import { SkillPicker } from './Skills';
+import { GlyphPicker } from './Glyph';
 import { Button, Field, Input, Select, Tabs, Textarea, cx } from '../ui';
 
-const COLORS = ['#8b5cf6', '#d946ef', '#f472b6', '#fb7185', '#f59e0b', '#34d399', '#14b8a6', '#38bdf8', '#60a5fa', '#e5e7eb'];
-const EMOJIS = ['🤖', '🔎', '✍️', '🧹', '🎬', '💬', '📣', '🧭', '🛠️', '🎯', '📡', '📸', '🧵', '👽', '📤', '🪄', '🧠', '📊', '🎨', '🗂️'];
+const COLORS = ['#ff6b2c', '#f59e0b', '#a3e635', '#34d399', '#14b8a6', '#38bdf8', '#60a5fa', '#a78bfa', '#f472b6', '#e5e7eb'];
 
 export function ModelPicker({ value, onChange, allowDefault = true }: { value?: ModelRef; onChange: (v?: ModelRef) => void; allowDefault?: boolean }) {
   const settings = useStore((s) => s.settings);
@@ -53,12 +53,12 @@ export function ToolPicker({ value, onChange }: { value: string[]; onChange: (v:
   return (
     <div className="space-y-3">
       <div className="relative">
-        <Search className="absolute left-2.5 top-2.5 size-4 text-ink-3" />
+        <MagnifyingGlass className="absolute left-2.5 top-2.5 size-4 text-ink-3" />
         <Input className="pl-8" placeholder={`Search ${tools.length} tools…`} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {missing.length > 0 && (
         <div className="flex items-start gap-2 rounded-lg bg-rose-500/10 p-2 text-[12px] text-rose-300">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          <Warning className="mt-0.5 size-3.5 shrink-0" />
           <div>
             Not installed: {missing.join(', ')}{' '}
             <button className="underline" onClick={() => onChange(value.filter((v) => !missing.includes(v)))}>
@@ -90,7 +90,7 @@ export function ToolPicker({ value, onChange }: { value: string[]; onChange: (v:
                       <code className="text-[12px] text-ink">{t.name.replace(/^mcp__/, '')}</code>
                       {t.sideEffect && (
                         <span title="Has side effects — asks for approval by default">
-                          <ShieldAlert className="size-3 text-amber-400" />
+                          <ShieldWarning className="size-3 text-amber-400" />
                         </span>
                       )}
                       {!t.ready && <span className="text-[10.5px] text-amber-300">needs keys</span>}
@@ -143,7 +143,7 @@ export function AgentForm({ value, onChange, showTask, task, onTask }: { value: 
         <div className="space-y-4">
           <div className="flex gap-3">
             <Field label="Icon">
-              <EmojiPicker value={value.emoji} color={value.color} onChange={(emoji) => set('emoji', emoji)} />
+              <GlyphPicker value={value.emoji} color={value.color} onChange={(k) => set('emoji', k)} />
             </Field>
             <div className="flex-1">
               <Field label="Name">
@@ -168,8 +168,8 @@ export function AgentForm({ value, onChange, showTask, task, onTask }: { value: 
             <Textarea autoGrow rows={8} className="font-mono text-[12px]" value={value.instructions} onChange={(e) => set('instructions', e.target.value)} />
           </Field>
           <div className="rounded-xl border border-accent/25 bg-accent/[0.06] p-3">
-            <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-violet-200">
-              <Sparkles className="size-3.5" /> Write it for me
+            <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-accent-2">
+              <Sparkle className="size-3.5" /> Write it for me
             </div>
             <div className="flex gap-2">
               <Input placeholder="Describe the goal, e.g. 'turns podcasts into 5 viral clips'" value={goal} onChange={(e) => setGoal(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && assist()} />
@@ -193,7 +193,7 @@ export function AgentForm({ value, onChange, showTask, task, onTask }: { value: 
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label={`Creativity · ${value.temperature.toFixed(1)}`}>
-              <input type="range" min={0} max={1.2} step={0.1} value={value.temperature} onChange={(e) => set('temperature', +e.target.value)} className="w-full accent-violet-500" />
+              <input type="range" min={0} max={1.2} step={0.1} value={value.temperature} onChange={(e) => set('temperature', +e.target.value)} className="w-full accent-[#ff6b2c]" />
             </Field>
             <Field label="Max tool steps">
               <Input type="number" min={1} max={50} value={value.maxSteps} onChange={(e) => set('maxSteps', Math.max(1, +e.target.value || 1))} />
@@ -231,30 +231,3 @@ export function AgentForm({ value, onChange, showTask, task, onTask }: { value: 
   );
 }
 
-function EmojiPicker({ value, color, onChange }: { value: string; color: string; onChange: (v: string) => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="relative">
-      <button onClick={() => setOpen(!open)} className="grid size-9 place-items-center rounded-lg border border-line text-[18px] hover:border-line-2" style={{ background: `${color}22` }}>
-        {value || '🤖'}
-      </button>
-      {open && (
-        <div className="absolute left-0 top-11 z-20 grid w-[220px] grid-cols-6 gap-1 rounded-xl border border-line-2 bg-panel-3 p-2 shadow-2xl">
-          {EMOJIS.map((e) => (
-            <button
-              key={e}
-              onClick={() => {
-                onChange(e);
-                setOpen(false);
-              }}
-              className="grid size-8 place-items-center rounded-md text-[17px] hover:bg-white/10"
-            >
-              {e}
-            </button>
-          ))}
-          <input className="col-span-6 mt-1 rounded-md bg-black/30 px-2 py-1 text-[12px]" placeholder="or type/paste one" onChange={(e) => e.target.value && onChange(e.target.value)} />
-        </div>
-      )}
-    </div>
-  );
-}

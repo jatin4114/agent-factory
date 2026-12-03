@@ -14,7 +14,8 @@ import {
   type Edge,
   type IsValidConnection,
 } from '@xyflow/react';
-import { ArrowLeft, Check, ChevronDown, ChevronUp, FlaskConical, History, LayoutGrid, Loader2, Play, Redo2, Sparkles, Undo2, Wand2 } from 'lucide-react';
+import { ArrowLeft, Check, CaretDown, CaretUp, Flask, ClockCounterClockwise, SquaresFour, CircleNotch, Play, ArrowUUpRight, Sparkle, ArrowUUpLeft, MagicWand } from '@phosphor-icons/react';
+import { Glyph, GlyphPicker } from '../components/Glyph';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { Flow, FlowEdge, FlowNode, NodeData, Run } from '../../../shared/types';
 import { DEFAULT_AGENT } from '../../../shared/types';
@@ -161,7 +162,7 @@ function Editor({ id }: { id: string }) {
       const pos = position ?? rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
       const data: NodeData = { label: item.label ?? NODE_META[type].label };
       if (type === 'agent' || type === 'supervisor') {
-        data.agent = { ...DEFAULT_AGENT, ...(item.agent ?? {}), ...(type === 'supervisor' && !item.agent ? { name: 'Team lead', role: 'orchestrator', emoji: '👑', color: '#d946ef', instructions: 'Break the goal into tasks, delegate each to the best worker with full context, review their results, request fixes if needed, and deliver the final combined result.' } : {}) };
+        data.agent = { ...DEFAULT_AGENT, ...(item.agent ?? {}), ...(type === 'supervisor' && !item.agent ? { name: 'Team lead', role: 'orchestrator', emoji: 'Crown', color: '#ff6b2c', instructions: 'Break the goal into tasks, delegate each to the best worker with full context, review their results, request fixes if needed, and deliver the final combined result.' } : {}) };
         data.label = item.label ?? data.agent.name;
         if (item.agentId) data.agentId = item.agentId;
       }
@@ -312,7 +313,7 @@ function Editor({ id }: { id: string }) {
   if (!flow)
     return (
       <div className="grid h-full place-items-center">
-        <Loader2 className="size-6 animate-spin text-ink-3" />
+        <CircleNotch className="size-6 animate-spin text-ink-3" />
       </div>
     );
 
@@ -320,15 +321,18 @@ function Editor({ id }: { id: string }) {
     <EditorCtx.Provider value={ctx}>
       <div className="flex h-full flex-col">
         {/* top bar */}
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-panel/70 px-3">
+        <div className="relative z-40 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
           <Button variant="ghost" size="icon" onClick={() => go('/flows')} title="All teams">
             <ArrowLeft className="size-4" />
           </Button>
-          <input
-            className="w-10 rounded-md bg-transparent text-center text-[20px] hover:bg-white/5 focus:bg-white/5 focus:outline-none"
+          <GlyphPicker
             value={flow.emoji}
-            onChange={(e) => setFlow({ ...flow, emoji: e.target.value })}
-            onBlur={() => saveMeta({ emoji: flow.emoji })}
+            fallback="Sparkle"
+            color={flow.nodes.find((n) => n.data.agent)?.data.agent?.color}
+            onChange={(k) => {
+              setFlow({ ...flow, emoji: k });
+              void saveMeta({ emoji: k });
+            }}
           />
           <div className="min-w-0">
             <input
@@ -352,7 +356,7 @@ function Editor({ id }: { id: string }) {
               </>
             ) : saveState === 'saving' ? (
               <>
-                <Loader2 className="size-3.5 animate-spin" /> Saving
+                <CircleNotch className="size-3.5 animate-spin" /> Saving
               </>
             ) : (
               'Editing…'
@@ -360,20 +364,20 @@ function Editor({ id }: { id: string }) {
           </div>
           <div className="ml-auto flex items-center gap-1.5">
             <Button variant="ghost" size="icon" title="Undo (Ctrl+Z)" onClick={undo}>
-              <Undo2 className="size-4" />
+              <ArrowUUpLeft className="size-4" />
             </Button>
             <Button variant="ghost" size="icon" title="Redo (Ctrl+Shift+Z)" onClick={redo}>
-              <Redo2 className="size-4" />
+              <ArrowUUpRight className="size-4" />
             </Button>
-            <Button variant="ghost" icon={<LayoutGrid className="size-4" />} onClick={tidy} title="Auto-arrange">
+            <Button variant="ghost" icon={<SquaresFour className="size-4" />} onClick={tidy} title="Auto-arrange">
               Tidy
             </Button>
-            <Button variant="outline" icon={<Wand2 className="size-4" />} onClick={() => setAiOpen(true)}>
+            <Button variant="outline" icon={<MagicWand className="size-4" />} onClick={() => setAiOpen(true)}>
               AI build
             </Button>
             <RunHistory runs={flowRuns} current={runId} onSelect={selectRun} />
             <Button variant="primary" icon={<Play className="size-4 fill-current" />} onClick={() => setRunOpen(true)}>
-              Run <Kbd>Ctrl ↵</Kbd>
+              Run <kbd className="rounded border border-black/15 bg-black/10 px-1 py-px font-mono text-[10px] text-on-accent/70">Ctrl ↵</kbd>
             </Button>
           </div>
         </div>
@@ -410,10 +414,10 @@ function Editor({ id }: { id: string }) {
                 {nodes.length <= 1 && (
                   <Panel position="top-center">
                     <div className="fade-up mt-16 max-w-md rounded-2xl border border-line-2 bg-panel/90 p-5 text-center backdrop-blur">
-                      <Sparkles className="mx-auto mb-2 size-6 text-violet-300" />
+                      <Sparkle className="mx-auto mb-2 size-6 text-accent-2" />
                       <div className="font-semibold">Build your team</div>
                       <div className="mt-1 text-ink-3">Drag agents and blocks from the left, connect them from the right edge, or let AI draft the whole team.</div>
-                      <Button className="mt-4" variant="primary" icon={<Wand2 className="size-4" />} onClick={() => setAiOpen(true)}>
+                      <Button className="mt-4" variant="primary" icon={<MagicWand className="size-4" />} onClick={() => setAiOpen(true)}>
                         Describe it to AI
                       </Button>
                     </div>
@@ -427,7 +431,7 @@ function Editor({ id }: { id: string }) {
               <div className={cx('shrink-0 border-t border-line bg-panel/90 backdrop-blur transition-[height]', panelOpen ? 'h-[300px]' : 'h-11')}>
                 <div className="flex h-11 items-center gap-3 border-b border-line px-4">
                   <button className="flex items-center gap-2 font-medium" onClick={() => setPanelOpen(!panelOpen)}>
-                    {panelOpen ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
+                    {panelOpen ? <CaretDown className="size-4" /> : <CaretUp className="size-4" />}
                     Run
                   </button>
                   <div className="min-w-0 flex-1">
@@ -447,7 +451,7 @@ function Editor({ id }: { id: string }) {
                           return (
                             <button key={n.id} onClick={() => (setSelectedId(n.id), setNodes((ns) => ns.map((x) => ({ ...x, selected: x.id === n.id }))))} className={cx('flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] hover:bg-white/[0.04]', selectedId === n.id && 'bg-white/[0.06]')}>
                               <StatusDot status={st.status} />
-                              <span className="w-5 text-center">{n.data.agent?.emoji ?? ''}</span>
+                              <span className="grid w-5 place-items-center">{n.data.agent && <Glyph name={n.data.agent.emoji} className="size-3.5" />}</span>
                               <span className="flex-1 truncate">{n.data.label}</span>
                               <span className="text-[11px] text-ink-3">{st.status}</span>
                             </button>
@@ -500,13 +504,13 @@ function RunHistory({ runs, current, onSelect }: { runs: Run[]; current: string 
   if (!runs.length) return null;
   return (
     <div className="relative">
-      <Button variant="ghost" icon={<History className="size-4" />} onClick={() => setOpen(!open)}>
+      <Button variant="ghost" icon={<ClockCounterClockwise className="size-4" />} onClick={() => setOpen(!open)}>
         Runs
       </Button>
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="fade-up absolute right-0 top-11 z-40 w-[300px] overflow-hidden rounded-xl border border-line-2 bg-panel-3 shadow-2xl">
+          <div className="fade-up absolute right-0 top-11 z-40 w-[300px] overflow-hidden rounded-xl border border-line-2 bg-panel-3 shadow-pop">
             <div className="max-h-[360px] overflow-y-auto p-1">
               {runs.slice(0, 30).map((r) => (
                 <button
@@ -519,7 +523,7 @@ function RunHistory({ runs, current, onSelect }: { runs: Run[]; current: string 
                 >
                   <StatusDot status={r.status} />
                   <span className="flex-1 truncate">{r.input || '(no input)'}</span>
-                  {r.dryRun && <FlaskConical className="size-3 text-sky-300" />}
+                  {r.dryRun && <Flask className="size-3 text-sky-300" />}
                   <span className="text-[11px] text-ink-3">{timeAgo(r.startedAt)}</span>
                 </button>
               ))}
@@ -552,7 +556,7 @@ function RunDialog({ open, onClose, defaultInput, hint, onRun }: { open: boolean
       title="Run this team"
       footer={
         <>
-          <Button variant="ghost" icon={<FlaskConical className="size-4" />} onClick={() => go_(true)} disabled={busy} title="Walk the graph without calling models or tools">
+          <Button variant="ghost" icon={<Flask className="size-4" />} onClick={() => go_(true)} disabled={busy} title="Walk the graph without calling models or tools">
             Dry run
           </Button>
           <Button variant="primary" loading={busy} icon={<Play className="size-4 fill-current" />} onClick={() => go_(false)}>
@@ -616,11 +620,11 @@ export function AiBuildDialog({ open, onClose, onBuilt }: { open: boolean; onClo
       onClose={onClose}
       title={
         <span className="flex items-center gap-2">
-          <Wand2 className="size-4 text-violet-300" /> AI build — replaces the canvas
+          <MagicWand className="size-4 text-accent-2" /> AI build — replaces the canvas
         </span>
       }
       footer={
-        <Button variant="primary" loading={busy} icon={<Sparkles className="size-4" />} onClick={build}>
+        <Button variant="primary" loading={busy} icon={<Sparkle className="size-4" />} onClick={build}>
           {busy ? 'Designing your team…' : 'Build team'}
         </Button>
       }

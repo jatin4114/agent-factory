@@ -291,6 +291,6 @@ export const DEFAULT_AGENT: AgentConfig = {
   maxSteps: 8,
   approval: 'side-effects',
   outputFormat: 'markdown',
-  emoji: '🤖',
-  color: '#8b5cf6',
+  emoji: 'Robot',
+  color: '#60a5fa',
 };

@@ -1,4 +1,4 @@
-import { Brain, CheckCircle2, ChevronDown, Code2, FlaskConical, Plug, Plus, RefreshCw, ShieldAlert, Trash2, XCircle } from 'lucide-react';
+import { Brain, CheckCircle, CaretDown, Code, Flask, Plug, Plus, ArrowsClockwise, ShieldWarning, Trash, XCircle } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import type { CustomTool, McpServer, PluginInfo, ToolInfo } from '../../../shared/types';
 import { api } from '../api';
@@ -66,7 +66,7 @@ function Plugins() {
                 </div>
                 <div className="text-[12.5px] text-ink-3">{p.description}</div>
               </div>
-              <ChevronDown className={cx('size-4 text-ink-3 transition-transform', isOpen && 'rotate-180')} />
+              <CaretDown className={cx('size-4 text-ink-3 transition-transform', isOpen && 'rotate-180')} />
             </button>
             {isOpen && (
               <div className="grid gap-6 border-t border-line p-4 lg:grid-cols-[1.2fr_1fr]">
@@ -74,13 +74,13 @@ function Plugins() {
                   {p.docs && <div className="mb-3 rounded-lg bg-white/[0.03] p-3 text-[12px] leading-relaxed text-ink-3">{p.docs}</div>}
                   {pt.map((t) => (
                     <div key={t.name} className="flex items-start gap-2.5 rounded-lg border border-line px-3 py-2">
-                      {t.ready ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-400" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-amber-400" />}
+                      {t.ready ? <CheckCircle className="mt-0.5 size-4 shrink-0 text-emerald-400" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-amber-400" />}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <code className="text-[12.5px]">{t.name}</code>
                           {t.sideEffect && (
                             <span title="Side effect: asks for approval by default">
-                              <ShieldAlert className="size-3.5 text-amber-400" />
+                              <ShieldWarning className="size-3.5 text-amber-400" />
                             </span>
                           )}
                         </div>
@@ -88,7 +88,7 @@ function Plugins() {
                         {!t.ready && <div className="mt-0.5 text-[11.5px] text-amber-300">Needs {t.missing.join(', ')}</div>}
                       </div>
                       {!t.sideEffect && (
-                        <Button size="sm" variant="ghost" icon={<FlaskConical className="size-3.5" />} onClick={() => setTesting(t)}>
+                        <Button size="sm" variant="ghost" icon={<Flask className="size-3.5" />} onClick={() => setTesting(t)}>
                           Test
                         </Button>
                       )}
@@ -200,7 +200,7 @@ function CustomTools() {
       </div>
       {list.map((t) => (
         <Card key={t.id} className="flex items-center gap-3 p-4" onClick={() => setEdit(t)}>
-          <Code2 className="size-4 text-ink-3" />
+          <Code className="size-4 text-ink-3" />
           <div className="flex-1">
             <code className="font-semibold">{t.name}</code>
             <div className="text-[12.5px] text-ink-3">{t.description}</div>
@@ -215,7 +215,7 @@ function CustomTools() {
               await loadMeta();
             }}
           >
-            <Trash2 className="size-4" />
+            <Trash className="size-4" />
           </button>
         </Card>
       ))}
@@ -271,7 +271,7 @@ function McpServers() {
         <div className="flex-1 text-ink-3">Plug in any MCP server (Postiz, Ayrshare, Notion, GitHub, browsers…). Its tools appear in every agent's tool picker.</div>
         <Button
           variant="ghost"
-          icon={<RefreshCw className={cx('size-4', busy && 'animate-spin')} />}
+          icon={<ArrowsClockwise className={cx('size-4', busy && 'animate-spin')} />}
           onClick={async () => {
             setBusy(true);
             await api('/mcp/refresh', { body: {} });
@@ -387,8 +387,8 @@ function Memory() {
   };
   return (
     <div className="space-y-3">
-      <Card className="flex items-start gap-3 border-violet-500/25 bg-violet-500/[0.05] p-4">
-        <Brain className="mt-0.5 size-5 text-violet-300" />
+      <Card className="flex items-start gap-3 border-accent/25 bg-accent/[0.05] p-4">
+        <Brain className="mt-0.5 size-5 text-accent-2" />
         <div className="text-[12.5px] text-ink-2">
           Shared long-term memory. Writers read <code>brand_voice</code> and <code>audience</code> before writing — fill those in to make every post sound like you. Agents with the <code>remember</code> tool add notes here.
         </div>
@@ -423,7 +423,7 @@ function Memory() {
                 void save(m);
               }}
             >
-              <Trash2 className="size-4" />
+              <Trash className="size-4" />
             </button>
           </div>
           <Textarea autoGrow rows={2} value={v.value} onChange={(e) => setMem({ ...mem, [k]: { value: e.target.value, at: Date.now() } })} onBlur={() => save(mem).then(() => toast('Memory saved', 'ok'))} />

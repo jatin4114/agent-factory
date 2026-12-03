@@ -1,4 +1,4 @@
-import { Check, Hand, ShieldAlert, X } from 'lucide-react';
+import { Check, HandPalm, ShieldWarning, X } from '@phosphor-icons/react';
 import { useState } from 'react';
 import type { Approval } from '../../../shared/types';
 import { api, timeAgo } from '../api';
@@ -34,7 +34,7 @@ export function ApprovalCard({ a, compact }: { a: Approval; compact?: boolean })
   return (
     <div className="fade-up overflow-hidden rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/[0.07] to-transparent">
       <div className="flex flex-wrap items-center gap-2 border-b border-amber-500/15 px-4 py-3">
-        <div className="grid size-7 place-items-center rounded-lg bg-amber-500/15 text-amber-300">{isTool ? <ShieldAlert className="size-4" /> : <Hand className="size-4" />}</div>
+        <div className="grid size-7 place-items-center rounded-lg bg-amber-500/15 text-amber-300">{isTool ? <ShieldWarning className="size-4" /> : <HandPalm className="size-4" />}</div>
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{a.title}</div>
           <div className="text-[11.5px] text-ink-3">

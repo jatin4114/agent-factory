@@ -89,7 +89,7 @@ app.get('/api/flows/:id', (req, res) => {
 });
 app.post('/api/flows', (req, res) => {
   const body = req.body as Partial<Flow>;
-  const f: Flow = { id: uid('flow_'), name: body.name || 'Untitled team', description: body.description ?? '', emoji: body.emoji || '✨', nodes: body.nodes ?? [], edges: body.edges ?? [], createdAt: now(), updatedAt: now(), template: body.template };
+  const f: Flow = { id: uid('flow_'), name: body.name || 'Untitled team', description: body.description ?? '', emoji: body.emoji || 'Sparkle', nodes: body.nodes ?? [], edges: body.edges ?? [], createdAt: now(), updatedAt: now(), template: body.template };
   if (!f.nodes.length) f.nodes.push({ id: 'trigger', type: 'trigger', position: { x: 0, y: 120 }, data: { label: 'Start', mode: 'manual', defaultInput: '' } });
   flows.put(f);
   syncSchedules();

@@ -1,4 +1,4 @@
-import { Bell, Inbox as InboxIcon } from 'lucide-react';
+import { Bell, Tray as InboxIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { timeAgo } from '../api';
 import { ApprovalCard } from '../components/ApprovalCard';

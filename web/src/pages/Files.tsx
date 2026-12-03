@@ -1,4 +1,4 @@
-import { ChevronRight, File, FileText, Film, Folder, Image as ImageIcon, Music, Trash2, Upload } from 'lucide-react';
+import { CaretRight, File, FileText, FilmStrip, Folder, Image as ImageIcon, MusicNotes, Trash, UploadSimple } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState, type DragEvent } from 'react';
 import type { FileEntry } from '../../../shared/types';
 import { api, bytes, fileUrl, timeAgo } from '../api';
@@ -59,7 +59,7 @@ export default function Files() {
         subtitle={<>Your team's workspace. Drop videos into <b>inbox/</b>; finished work lands in <b>outputs/</b>.</>}
         actions={
           <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 font-medium grad-bg text-white">
-            <Upload className="size-4" /> {uploading ? `Uploading ${uploading}…` : 'Upload'}
+            <UploadSimple className="size-4" /> {uploading ? `Uploading ${uploading}…` : 'Upload'}
             <input type="file" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
           </label>
         }
@@ -70,7 +70,7 @@ export default function Files() {
         </button>
         {crumbs.map((c, i) => (
           <span key={i} className="flex items-center gap-1">
-            <ChevronRight className="size-3.5 text-ink-3" />
+            <CaretRight className="size-3.5 text-ink-3" />
             <button className="rounded px-1.5 py-0.5 text-ink-2 hover:bg-white/5" onClick={() => setDir(crumbs.slice(0, i + 1).join('/'))}>
               {c}
             </button>
@@ -86,7 +86,7 @@ export default function Files() {
               onClick={() => (e.dir ? setDir(e.path) : setSel(e))}
               className={cx('group flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-white/[0.03]', sel?.path === e.path && 'bg-white/[0.05]')}
             >
-              <span className="text-ink-3 [&_svg]:size-4">{e.dir ? <Folder className="text-violet-300" /> : isVideo(e.name) ? <Film /> : isImage(e.name) ? <ImageIcon /> : isAudio(e.name) ? <Music /> : isText(e.name) ? <FileText /> : <File />}</span>
+              <span className="text-ink-3 [&_svg]:size-4">{e.dir ? <Folder className="text-accent-2" /> : isVideo(e.name) ? <FilmStrip /> : isImage(e.name) ? <ImageIcon /> : isAudio(e.name) ? <MusicNotes /> : isText(e.name) ? <FileText /> : <File />}</span>
               <span className="min-w-0 flex-1 truncate">{e.name}</span>
               <span className="text-[11.5px] text-ink-3">{e.dir ? '' : bytes(e.size)}</span>
               <span className="w-16 text-right text-[11.5px] text-ink-3">{timeAgo(e.mtime)}</span>
@@ -100,7 +100,7 @@ export default function Files() {
                   void load();
                 }}
               >
-                <Trash2 className="size-3.5" />
+                <Trash className="size-3.5" />
               </button>
             </div>
           ))}

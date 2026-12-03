@@ -1,10 +1,11 @@
 import type { AgentConfig, Flow, FlowEdge, FlowNode, NodeType, RouteDef } from '../shared/types.ts';
 import { DEFAULT_AGENT } from '../shared/types.ts';
 import { autoLayout } from '../shared/layout.ts';
+import { ICON_KEYS, iconKey } from '../shared/icons.ts';
 import { complete, extractJson } from './llm/index.ts';
 import { getTool, toolInfos } from './tools/registry.ts';
 
-const COLORS = ['#8b5cf6', '#38bdf8', '#f472b6', '#34d399', '#f59e0b', '#fb7185', '#a78bfa', '#60a5fa', '#fb923c'];
+const COLORS = ['#ff6b2c', '#38bdf8', '#34d399', '#f59e0b', '#a78bfa', '#f472b6', '#14b8a6', '#60a5fa', '#a3e635'];
 
 interface Draft {
   name: string;
@@ -49,7 +50,7 @@ Design rules:
 - Give each agent a crisp role, detailed actionable instructions (steps, quality bar, output format), and only the tools it needs from the catalog (exact names).
 - Social publishing: prefer save_to_outbox; only use post_* tools after an approval node.
 - prompt (optional) is the task template for an agent; can use {{input}}, {{trigger}}, {{node.<Label>}}.
-- Use emojis for agents.
+- "emoji" is an icon name for the team and each agent. Pick the closest from: ${ICON_KEYS.join(', ')}.
 
 Reply with ONLY JSON:
 {"name":"","emoji":"","description":"","trigger":{"label":"","mode":"manual","cron":"","defaultInput":"","inputHint":""},
@@ -87,7 +88,7 @@ export function draftToFlow(d: Draft): Omit<Flow, 'id' | 'createdAt' | 'updatedA
         name: a.name || n.label,
         tools: (a.tools ?? []).filter((x) => !!getTool(x)),
         color: COLORS[i % COLORS.length],
-        emoji: a.emoji || '🤖',
+        emoji: iconKey(a.emoji),
         approval: 'side-effects',
       };
       if (n.prompt) node.data.prompt = n.prompt;
@@ -114,16 +115,17 @@ export function draftToFlow(d: Draft): Omit<Flow, 'id' | 'createdAt' | 'updatedA
   // Connect orphans so the flow always runs end to end.
   const hasIn = new Set(edges.map((e) => e.target));
   for (const n of nodes) if (n.id !== 'trigger' && !hasIn.has(n.id) && !edges.some((e) => e.target === n.id)) edges.push({ id: `e_trigger_${n.id}`, source: 'trigger', target: n.id, sourceHandle: null });
-  return { name: d.name || 'New team', emoji: d.emoji || '✨', description: d.description || '', nodes: autoLayout(nodes, edges), edges };
+  return { name: d.name || 'New team', emoji: iconKey(d.emoji, 'Sparkle'), description: d.description || '', nodes: autoLayout(nodes, edges), edges };
 }
 
 export async function assistAgent(goal: string, current?: Partial<AgentConfig>) {
   const reply = await complete(
-    `You write excellent system instructions for AI agents. Given the agent's goal, return ONLY JSON {"name":"","role":"","emoji":"","instructions":"","tools":[]}. Instructions: second person, numbered steps, quality bar, exact output format, what to avoid. Tools: only exact names from the catalog that the agent truly needs.`,
+    `You write excellent system instructions for AI agents. Given the agent's goal, return ONLY JSON {"name":"","role":"","emoji":"","instructions":"","tools":[]}. emoji is an icon name, one of: ${ICON_KEYS.join(', ')}. Instructions: second person, numbered steps, quality bar, exact output format, what to avoid. Tools: only exact names from the catalog that the agent truly needs.`,
     `Tool catalog:\n${catalog()}\n\nCurrent agent: ${JSON.stringify(current ?? {})}\n\nGoal: ${goal}`,
     { json: true, temperature: 0.4 },
   );
   const j = extractJson<Partial<AgentConfig>>(reply);
+  if (j.emoji) j.emoji = iconKey(j.emoji);
   j.tools = (j.tools ?? []).filter((x) => !!getTool(x));
   return j;
 }

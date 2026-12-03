@@ -1,4 +1,4 @@
-import { Bot, Plus, Trash2 } from 'lucide-react';
+import { Robot, Plus, Trash } from '@phosphor-icons/react';
 import { useState } from 'react';
 import type { AgentConfig, AgentDef } from '../../../shared/types';
 import { DEFAULT_AGENT } from '../../../shared/types';
@@ -6,6 +6,7 @@ import { api, timeAgo } from '../api';
 import { AgentForm } from '../components/AgentForm';
 import { useStore } from '../store';
 import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader } from '../ui';
+import { GlyphTile } from '../components/Glyph';
 
 export default function Agents() {
   const { agents, loadAgents, toast, templates } = useStore();
@@ -37,7 +38,7 @@ export default function Agents() {
         }
       />
       {agents.length === 0 ? (
-        <Empty icon={<Bot />} title="Your library is empty">
+        <Empty icon={<Robot />} title="Your library is empty">
           Create an agent here, or click "Save to library" on any agent in a team.
         </Empty>
       ) : (
@@ -45,9 +46,7 @@ export default function Agents() {
           {agents.map((a) => (
             <Card key={a.id} className="group p-4" onClick={() => setEditing({ ...a })}>
               <div className="flex items-start gap-3">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl text-[20px]" style={{ background: `${a.color}26` }}>
-                  {a.emoji}
-                </div>
+                <GlyphTile name={a.emoji} color={a.color} size="lg" />
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{a.name}</div>
                   <div className="truncate text-[12.5px] text-ink-3">{a.role}</div>
@@ -59,7 +58,7 @@ export default function Agents() {
                     void remove(a);
                   }}
                 >
-                  <Trash2 className="size-4" />
+                  <Trash className="size-4" />
                 </button>
               </div>
               <div className="mt-3 line-clamp-3 text-[12px] leading-snug text-ink-3">{a.instructions}</div>
@@ -75,13 +74,11 @@ export default function Agents() {
         </div>
       )}
 
-      <h2 className="mb-3 mt-10 text-[15px] font-semibold">Starter agents</h2>
+      <h2 className="mb-3 mt-10 text-[14px] font-semibold">Starter agents</h2>
       <div className="grid gap-2 md:grid-cols-3 lg:grid-cols-4">
         {starters.map((a) => (
           <Card key={a.name} className="flex items-center gap-2.5 p-3" onClick={() => setEditing({ ...a })}>
-            <span className="grid size-8 place-items-center rounded-lg text-[16px]" style={{ background: `${a.color}26` }}>
-              {a.emoji}
-            </span>
+            <GlyphTile name={a.emoji} color={a.color} />
             <div className="min-w-0">
               <div className="truncate text-[12.5px] font-medium">{a.name}</div>
               <div className="truncate text-[11px] text-ink-3">{a.role}</div>

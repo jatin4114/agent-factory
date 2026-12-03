@@ -1,9 +1,10 @@
-import { GripVertical, Search } from 'lucide-react';
+import { DotsSixVertical, MagnifyingGlass } from '@phosphor-icons/react';
 import { useMemo, useState, type DragEvent } from 'react';
 import type { AgentConfig, NodeType } from '../../../shared/types';
 import { useStore } from '../store';
 import { Input } from '../ui';
 import { NODE_META } from './nodes';
+import { Glyph } from './Glyph';
 
 export interface PaletteItem {
   type: NodeType;
@@ -45,16 +46,16 @@ export function Palette({ onAdd }: { onAdd: (item: PaletteItem) => void }) {
       onDragStart={drag(item)}
       onDoubleClick={() => onAdd(item)}
       title="Drag onto the canvas (or double-click)"
-      className="group flex cursor-grab items-center gap-2.5 rounded-xl border border-transparent px-2 py-1.5 transition-colors hover:border-line hover:bg-white/[0.04] active:cursor-grabbing"
+      className="group flex cursor-grab items-center gap-2.5 rounded-lg border border-transparent px-2 py-1.5 transition-colors hover:border-line hover:bg-white/[0.035] active:cursor-grabbing"
     >
-      <div className="grid size-8 shrink-0 place-items-center rounded-lg text-[15px] [&_svg]:size-4" style={{ background: `${color}1f`, color }}>
+      <div className="grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset [&_svg]:size-[17px]" style={{ background: `${color}1a`, color, ['--tw-ring-color' as string]: `${color}30` }}>
         {icon}
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[12.5px] font-medium">{title}</div>
         <div className="truncate text-[11px] text-ink-3">{sub}</div>
       </div>
-      <GripVertical className="size-3.5 text-ink-3 opacity-0 group-hover:opacity-100" />
+      <DotsSixVertical className="size-3.5 text-ink-3 opacity-0 group-hover:opacity-100" />
     </div>
   );
 
@@ -62,7 +63,7 @@ export function Palette({ onAdd }: { onAdd: (item: PaletteItem) => void }) {
     <div className="flex h-full flex-col">
       <div className="p-3">
         <div className="relative">
-          <Search className="absolute left-2.5 top-2.5 size-4 text-ink-3" />
+          <MagnifyingGlass className="absolute left-2.5 top-2.5 size-4 text-ink-3" />
           <Input className="pl-8" placeholder="Search blocks & agents" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
@@ -78,7 +79,7 @@ export function Palette({ onAdd }: { onAdd: (item: PaletteItem) => void }) {
               .filter((a) => match(a.name + a.role))
               .map((a) => {
                 const { id, createdAt: _c, updatedAt: _u, description: _d, ...cfg } = a;
-                return <Row key={id} item={{ type: 'agent', agent: cfg, agentId: id, label: a.name }} icon={a.emoji} title={a.name} sub={a.role} color={a.color} />;
+                return <Row key={id} item={{ type: 'agent', agent: cfg, agentId: id, label: a.name }} icon={<Glyph name={a.emoji} />} title={a.name} sub={a.role} color={a.color} />;
               })}
           </Section>
         )}
@@ -86,7 +87,7 @@ export function Palette({ onAdd }: { onAdd: (item: PaletteItem) => void }) {
           {starters
             .filter((a) => match(a.name + a.role))
             .map((a) => (
-              <Row key={a.name} item={{ type: 'agent', agent: a, label: a.name }} icon={a.emoji} title={a.name} sub={a.role} color={a.color} />
+              <Row key={a.name} item={{ type: 'agent', agent: a, label: a.name }} icon={<Glyph name={a.emoji} />} title={a.name} sub={a.role} color={a.color} />
             ))}
         </Section>
       </div>
@@ -97,7 +98,7 @@ export function Palette({ onAdd }: { onAdd: (item: PaletteItem) => void }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-ink-3">{title}</div>
+      <div className="px-2 pb-1 text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink-3/80">{title}</div>
       <div className="space-y-0.5">{children}</div>
     </div>
   );

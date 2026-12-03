@@ -1,4 +1,4 @@
-import { CheckCircle2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { CheckCircle, Plus, ArrowsClockwise, Trash } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import type { Provider, Settings as S } from '../../../shared/types';
 import { api } from '../api';
@@ -87,10 +87,10 @@ export default function Settings() {
               <Toggle checked={p.enabled} onChange={(v) => setProv(p.id, { enabled: v })} />
               <Input className="max-w-[260px] font-semibold" value={p.name} onChange={(e) => setProv(p.id, { name: e.target.value })} />
               <Badge>{p.kind === 'claude-cli' ? 'Claude Code CLI' : p.kind === 'anthropic' ? 'Anthropic API' : 'OpenAI-compatible'}</Badge>
-              {(p.apiKey || p.kind === 'claude-cli' || p.id === 'ollama') && p.enabled && <CheckCircle2 className="size-4 text-emerald-400" />}
+              {(p.apiKey || p.kind === 'claude-cli' || p.id === 'ollama') && p.enabled && <CheckCircle className="size-4 text-emerald-400" />}
               {p.id.startsWith('custom-') && (
                 <Button size="icon" variant="ghost" className="ml-auto" onClick={() => setS({ ...s, providers: s.providers.filter((x) => x.id !== p.id) })}>
-                  <Trash2 className="size-4" />
+                  <Trash className="size-4" />
                 </Button>
               )}
             </div>
@@ -112,8 +112,8 @@ export default function Settings() {
                     label="Models"
                     hint="One per line. These appear in every model picker."
                     right={
-                      <button className="flex items-center gap-1 text-[11.5px] text-violet-300 hover:underline" onClick={() => fetchModels(p)}>
-                        <RefreshCw className="size-3" /> Fetch from provider
+                      <button className="flex items-center gap-1 text-[11.5px] text-accent-2 hover:underline" onClick={() => fetchModels(p)}>
+                        <ArrowsClockwise className="size-3" /> Fetch from provider
                       </button>
                     }
                   >

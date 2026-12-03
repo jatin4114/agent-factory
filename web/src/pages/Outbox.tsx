@@ -1,22 +1,23 @@
-import { Archive, Check, ExternalLink, Paperclip, Pencil, Send, Trash2 } from 'lucide-react';
+import { Archive, Check, ArrowSquareOut, Paperclip, PencilSimple, PaperPlaneTilt, Trash, XLogo, ThreadsLogo, InstagramLogo, RedditLogo, LinkedinLogo, Butterfly, YoutubeLogo, TiktokLogo, Note } from '@phosphor-icons/react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { OutboxItem } from '../../../shared/types';
 import { api, fileUrl, timeAgo } from '../api';
 import { useStore } from '../store';
 import { Badge, Button, Card, CopyButton, Empty, PageHeader, Textarea, cx } from '../ui';
 
-const PLATFORM: Record<string, { name: string; color: string; icon: string; intent?: (it: OutboxItem) => string; limit?: number }> = {
-  x: { name: 'X', color: '#e5e7eb', icon: '𝕏', limit: 280, intent: (it) => `https://x.com/intent/post?text=${encodeURIComponent(firstPart(it.content))}` },
-  threads: { name: 'Threads', color: '#c084fc', icon: '🧵', limit: 500, intent: (it) => `https://www.threads.net/intent/post?text=${encodeURIComponent(firstPart(it.content))}` },
-  instagram: { name: 'Instagram', color: '#fb7185', icon: '📸', limit: 2200 },
-  reddit: { name: 'Reddit', color: '#fb923c', icon: '👽', intent: (it) => `https://www.reddit.com/submit?selftext=true&title=${encodeURIComponent(it.title ?? '')}&text=${encodeURIComponent(it.content)}` },
-  linkedin: { name: 'LinkedIn', color: '#60a5fa', icon: '💼', limit: 3000, intent: (it) => `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(it.content)}` },
-  bluesky: { name: 'Bluesky', color: '#38bdf8', icon: '🦋', limit: 300, intent: (it) => `https://bsky.app/intent/compose?text=${encodeURIComponent(firstPart(it.content))}` },
-  youtube: { name: 'YouTube', color: '#f87171', icon: '▶️' },
-  tiktok: { name: 'TikTok', color: '#2dd4bf', icon: '🎵' },
+const PLATFORM: Record<string, { name: string; color: string; icon: ReactNode; intent?: (it: OutboxItem) => string; limit?: number }> = {
+  x: { name: 'X', color: '#e5e7eb', icon: <XLogo weight="fill" />, limit: 280, intent: (it) => `https://x.com/intent/post?text=${encodeURIComponent(firstPart(it.content))}` },
+  threads: { name: 'Threads', color: '#c084fc', icon: <ThreadsLogo weight="fill" />, limit: 500, intent: (it) => `https://www.threads.net/intent/post?text=${encodeURIComponent(firstPart(it.content))}` },
+  instagram: { name: 'Instagram', color: '#fb7185', icon: <InstagramLogo weight="fill" />, limit: 2200 },
+  reddit: { name: 'Reddit', color: '#fb923c', icon: <RedditLogo weight="fill" />, intent: (it) => `https://www.reddit.com/submit?selftext=true&title=${encodeURIComponent(it.title ?? '')}&text=${encodeURIComponent(it.content)}` },
+  linkedin: { name: 'LinkedIn', color: '#60a5fa', icon: <LinkedinLogo weight="fill" />, limit: 3000, intent: (it) => `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(it.content)}` },
+  bluesky: { name: 'Bluesky', color: '#38bdf8', icon: <Butterfly weight="fill" />, limit: 300, intent: (it) => `https://bsky.app/intent/compose?text=${encodeURIComponent(firstPart(it.content))}` },
+  youtube: { name: 'YouTube', color: '#f87171', icon: <YoutubeLogo weight="fill" /> },
+  tiktok: { name: 'TikTok', color: '#2dd4bf', icon: <TiktokLogo weight="fill" /> },
 };
 const firstPart = (s: string) => s.split(/\n-{3,}\n/)[0].trim();
-const meta = (p: string) => PLATFORM[p] ?? { name: p, color: '#a3a3b5', icon: '📝' };
+const meta = (p: string) => PLATFORM[p] ?? { name: p, color: '#a3a3b5', icon: <Note weight="duotone" /> };
 
 export default function Outbox() {
   const items = useStore((s) => s.outbox);
@@ -43,7 +44,7 @@ export default function Outbox() {
         ))}
       </div>
       {list.length === 0 ? (
-        <Empty icon={<Send />} title={status === 'draft' ? 'No drafts' : `Nothing ${status}`}>
+        <Empty icon={<PaperPlaneTilt />} title={status === 'draft' ? 'No drafts' : `Nothing ${status}`}>
           Agents with the save_to_outbox tool put posts here.
         </Empty>
       ) : (
@@ -66,8 +67,8 @@ function OutboxCard({ it }: { it: OutboxItem }) {
   const over = m.limit && parts.some((p) => p.length > m.limit!);
   return (
     <Card className="mb-4 break-inside-avoid overflow-hidden">
-      <div className="flex items-center gap-2 border-b border-line px-4 py-2.5" style={{ background: `linear-gradient(90deg, ${m.color}14, transparent)` }}>
-        <span className="text-[15px]">{m.icon}</span>
+      <div className="flex items-center gap-2 border-b border-line px-4 py-2.5" >
+        <span className="grid size-6 place-items-center rounded-md [&_svg]:size-4" style={{ background: `${m.color}1f`, color: m.color }}>{m.icon}</span>
         <span className="font-semibold">{m.name}</span>
         {parts.length > 1 && <Badge>{parts.length}-part thread</Badge>}
         {over && <Badge tone="amber">over {m.limit} chars</Badge>}
@@ -95,7 +96,7 @@ function OutboxCard({ it }: { it: OutboxItem }) {
               ) : /\.(png|jpe?g|webp|gif)$/i.test(p) ? (
                 <img key={p} src={fileUrl(p)} className="w-full rounded-lg" />
               ) : (
-                <a key={p} href={fileUrl(p)} target="_blank" className="flex items-center gap-1.5 text-[12px] text-violet-300" rel="noreferrer">
+                <a key={p} href={fileUrl(p)} target="_blank" className="flex items-center gap-1.5 text-[12px] text-accent-2" rel="noreferrer">
                   <Paperclip className="size-3.5" /> {p}
                 </a>
               ),
@@ -119,12 +120,12 @@ function OutboxCard({ it }: { it: OutboxItem }) {
             <CopyButton text={parts.length > 1 ? parts[0].trim() : it.content} label={parts.length > 1 ? 'Copy 1st' : 'Copy'} />
             {parts.length > 1 && <CopyButton text={it.content} label="Copy all" />}
             {m.intent && (
-              <Button size="sm" variant="subtle" icon={<ExternalLink className="size-3.5" />} onClick={() => window.open(m.intent!(it), '_blank')}>
+              <Button size="sm" variant="subtle" icon={<ArrowSquareOut className="size-3.5" />} onClick={() => window.open(m.intent!(it), '_blank')}>
                 Open composer
               </Button>
             )}
             <Button size="sm" variant="ghost" title="Edit" onClick={() => setEditing(true)}>
-              <Pencil className="size-3.5" />
+              <PencilSimple className="size-3.5" />
             </Button>
             <div className="ml-auto flex gap-1">
               {it.status === 'draft' ? (
@@ -142,7 +143,7 @@ function OutboxCard({ it }: { it: OutboxItem }) {
                     Back to drafts
                   </Button>
                   <Button size="sm" variant="ghost" title="Delete" onClick={() => api(`/outbox/${it.id}`, { method: 'DELETE' })}>
-                    <Trash2 className="size-3.5" />
+                    <Trash className="size-3.5" />
                   </Button>
                 </>
               )}

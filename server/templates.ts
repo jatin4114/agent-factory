@@ -22,12 +22,12 @@ const RAW: Template[] = [
   {
     id: 'research-brief',
     name: 'Research Brief',
-    emoji: '🔎',
+    emoji: 'MagnifyingGlass',
     category: 'Starter',
     description: 'One researcher with web tools writes a sourced brief. Best first flow to test your model setup.',
     flow: {
       name: 'Research Brief',
-      emoji: '🔎',
+      emoji: 'MagnifyingGlass',
       description: 'Ask anything; get a sourced brief saved to outputs/.',
       nodes: [
         N('trigger', 'trigger', 0, 120, { label: 'Question', mode: 'manual', inputHint: 'What should I research?', defaultInput: 'What are the best ways for a solo creator to grow on Threads right now?' }),
@@ -37,7 +37,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Researcher',
             role: 'senior research analyst',
-            emoji: '🔎',
+            emoji: 'MagnifyingGlass',
             color: '#38bdf8',
             tools: ['web_search', 'fetch_url', 'reddit_search', 'hackernews_top'],
             maxSteps: 10,
@@ -54,12 +54,12 @@ const RAW: Template[] = [
   {
     id: 'content-studio',
     name: 'Content Studio',
-    emoji: '✍️',
+    emoji: 'PenNib',
     category: 'Content',
     description: 'Researcher → Writer → Editor → your approval → X, Threads, Instagram and LinkedIn writers in parallel → Outbox.',
     flow: {
       name: 'Content Studio',
-      emoji: '✍️',
+      emoji: 'PenNib',
       description: 'One idea in, a researched master piece plus native posts for every platform out.',
       nodes: [
         N('trigger', 'trigger', 0, 260, { label: 'Idea', mode: 'manual', inputHint: 'Topic, idea or rough notes', defaultInput: 'How I run a team of AI agents to handle my content while I focus on building.' }),
@@ -68,7 +68,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Researcher',
             role: 'content researcher',
-            emoji: '🔎',
+            emoji: 'MagnifyingGlass',
             color: '#38bdf8',
             tools: ['web_search', 'fetch_url', 'reddit_search', 'hackernews_top'],
             maxSteps: 8,
@@ -83,7 +83,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Writer',
             role: 'long-form writer',
-            emoji: '✍️',
+            emoji: 'PenNib',
             color: '#a78bfa',
             tools: ['recall'],
             maxSteps: 4,
@@ -96,7 +96,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Editor',
             role: 'ruthless editor',
-            emoji: '🧹',
+            emoji: 'Broom',
             color: '#f472b6',
             maxSteps: 2,
             temperature: 0.4,
@@ -107,19 +107,19 @@ const RAW: Template[] = [
         N('approve', 'approval', 1200, 250, { label: 'Approve draft', message: 'Review the master draft. Edit anything before it is repurposed.' }),
         N('x', 'agent', 1500, 0, {
           label: 'X writer',
-          agent: platformWriter('X', 'X Writer', '𝕏', '#e5e7eb', 'Write a 5-7 post thread. Post 1 is a scroll-stopping hook under 240 chars with a specific claim. Each post ≤ 270 chars, one idea each, no hashtags, last post is a soft CTA. Separate posts with a line containing only ---.'),
+          agent: platformWriter('X', 'X Writer', 'XLogo', '#e5e7eb', 'Write a 5-7 post thread. Post 1 is a scroll-stopping hook under 240 chars with a specific claim. Each post ≤ 270 chars, one idea each, no hashtags, last post is a soft CTA. Separate posts with a line containing only ---.'),
         }),
         N('threads', 'agent', 1500, 170, {
           label: 'Threads writer',
-          agent: platformWriter('Threads', 'Threads Writer', '🧵', '#c084fc', 'Write one conversational Threads post (≤ 500 chars) that invites replies, plus 2 follow-up posts for a chain. Separate them with ---. No hashtags spam (max 1 topic tag).'),
+          agent: platformWriter('Threads', 'Threads Writer', 'ThreadsLogo', '#c084fc', 'Write one conversational Threads post (≤ 500 chars) that invites replies, plus 2 follow-up posts for a chain. Separate them with ---. No hashtags spam (max 1 topic tag).'),
         }),
         N('ig', 'agent', 1500, 340, {
           label: 'Instagram writer',
-          agent: platformWriter('Instagram', 'Instagram Writer', '📸', '#fb7185', 'Write a 7-slide carousel: for each slide give "Slide N:" with ≤ 18 words of on-image text. Then a caption (hook first line, 80-150 words, line breaks) and 8-12 relevant hashtags.'),
+          agent: platformWriter('Instagram', 'Instagram Writer', 'InstagramLogo', '#fb7185', 'Write a 7-slide carousel: for each slide give "Slide N:" with ≤ 18 words of on-image text. Then a caption (hook first line, 80-150 words, line breaks) and 8-12 relevant hashtags.'),
         }),
         N('li', 'agent', 1500, 510, {
           label: 'LinkedIn writer',
-          agent: platformWriter('LinkedIn', 'LinkedIn Writer', '💼', '#60a5fa', 'Write one LinkedIn post (150-250 words): first line hook, short paragraphs, one concrete lesson, end with a question. No emojis in every line, max 3 hashtags.'),
+          agent: platformWriter('LinkedIn', 'LinkedIn Writer', 'LinkedinLogo', '#60a5fa', 'Write one LinkedIn post (150-250 words): first line hook, short paragraphs, one concrete lesson, end with a question. No emojis in every line, max 3 hashtags.'),
         }),
         N('out', 'output', 1840, 260, { label: 'Content pack', saveTo: 'outputs/content-pack-{stamp}.md' }),
       ],
@@ -129,12 +129,12 @@ const RAW: Template[] = [
   {
     id: 'shorts-factory',
     name: 'Shorts Factory',
-    emoji: '🎬',
+    emoji: 'FilmSlate',
     category: 'Video',
     description: 'Drop a long video in workspace/inbox → transcribe → find the best moments → vertical captioned shorts → captions & hashtags in the Outbox.',
     flow: {
       name: 'Shorts Factory',
-      emoji: '🎬',
+      emoji: 'FilmSlate',
       description: 'Long video in, 3 ready-to-post vertical shorts out.',
       nodes: [
         N('trigger', 'trigger', 0, 160, { label: 'Video', mode: 'manual', inputHint: 'Workspace path of the video, e.g. inbox/podcast.mp4, plus optional notes', defaultInput: 'inbox/my-video.mp4 — make 3 shorts' }),
@@ -143,7 +143,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Video Editor',
             role: 'short-form video editor',
-            emoji: '🎬',
+            emoji: 'FilmSlate',
             color: '#f59e0b',
             tools: ['list_files', 'video_probe', 'transcribe', 'video_make_short', 'video_thumbnail', 'video_remove_silence'],
             maxSteps: 16,
@@ -159,7 +159,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Caption Writer',
             role: 'short-form social copywriter',
-            emoji: '💬',
+            emoji: 'ChatCircleDots',
             color: '#34d399',
             tools: ['recall', 'save_to_outbox'],
             maxSteps: 8,
@@ -174,12 +174,12 @@ const RAW: Template[] = [
   {
     id: 'app-launchpad',
     name: 'App Launchpad',
-    emoji: '🚀',
+    emoji: 'Rocket',
     category: 'Apps',
     description: 'Idea → validated PRD → your approval → Claude Code builds it → a marketing team writes the launch kit.',
     flow: {
       name: 'App Launchpad',
-      emoji: '🚀',
+      emoji: 'Rocket',
       description: 'From app idea to working code and a launch plan.',
       nodes: [
         N('trigger', 'trigger', 0, 200, { label: 'App idea', mode: 'manual', inputHint: 'Describe the app, who it is for, and any stack preferences', defaultInput: 'A tiny web app that turns a YouTube URL into a tweet thread. Next.js, no login.' }),
@@ -188,7 +188,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Product Strategist',
             role: 'indie product strategist',
-            emoji: '🧭',
+            emoji: 'Compass',
             color: '#38bdf8',
             tools: ['web_search', 'fetch_url', 'reddit_search'],
             maxSteps: 10,
@@ -203,7 +203,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Builder',
             role: 'engineering lead',
-            emoji: '🛠️',
+            emoji: 'Hammer',
             color: '#f59e0b',
             tools: ['build_app', 'list_files', 'read_file'],
             maxSteps: 4,
@@ -218,7 +218,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Growth Lead',
             role: 'launch marketer',
-            emoji: '📣',
+            emoji: 'Megaphone',
             color: '#f472b6',
             tools: ['save_to_outbox'],
             maxSteps: 10,
@@ -227,13 +227,13 @@ const RAW: Template[] = [
           }),
           prompt: 'Product (PRD + build report):\n\n{{node.Approve PRD}}\n\n{{input}}',
         }),
-        N('xw', 'agent', 1080, 470, { label: 'Launch X writer', agent: platformWriter('X', 'Launch X Writer', '𝕏', '#e5e7eb', 'Write a launch thread (5-7 posts): problem, demo moment, how it works, who it is for, link placeholder [LINK], ask for feedback. Separate posts with ---.') }),
+        N('xw', 'agent', 1080, 470, { label: 'Launch X writer', agent: platformWriter('X', 'Launch X Writer', 'XLogo', '#e5e7eb', 'Write a launch thread (5-7 posts): problem, demo moment, how it works, who it is for, link placeholder [LINK], ask for feedback. Separate posts with ---.') }),
         N('rw', 'agent', 1300, 470, {
           label: 'Reddit writer',
           agent: A({
             name: 'Reddit Writer',
             role: 'Reddit community writer',
-            emoji: '👽',
+            emoji: 'RedditLogo',
             color: '#fb923c',
             tools: ['reddit_top', 'reddit_search', 'save_to_outbox'],
             maxSteps: 8,
@@ -243,7 +243,7 @@ const RAW: Template[] = [
         }),
         N('cw', 'agent', 1520, 470, {
           label: 'Copywriter',
-          agent: A({ name: 'Copywriter', role: 'conversion copywriter', emoji: '🪄', color: '#a78bfa', tools: [], maxSteps: 2, instructions: 'Write landing page copy (hero headline + subhead, 3 benefit blocks, FAQ x4, CTA) and a Product Hunt listing (tagline ≤ 60 chars, description, first comment from the maker).' }),
+          agent: A({ name: 'Copywriter', role: 'conversion copywriter', emoji: 'MagicWand', color: '#a78bfa', tools: [], maxSteps: 2, instructions: 'Write landing page copy (hero headline + subhead, 3 benefit blocks, FAQ x4, CTA) and a Product Hunt listing (tagline ≤ 60 chars, description, first comment from the maker).' }),
         }),
         N('out', 'output', 1580, 190, { label: 'Launch kit', saveTo: 'outputs/launch-kit-{stamp}.md' }),
       ],
@@ -253,12 +253,12 @@ const RAW: Template[] = [
   {
     id: 'social-autopilot',
     name: 'Social Autopilot',
-    emoji: '📅',
+    emoji: 'CalendarDots',
     category: 'Social',
     description: 'Every morning: scout trends in your niche → a social lead briefs X, Threads, Instagram and Reddit writers → you approve → publish or Outbox.',
     flow: {
       name: 'Social Autopilot',
-      emoji: '📅',
+      emoji: 'CalendarDots',
       description: 'Daily posts across platforms, approved by you in one click.',
       nodes: [
         N('trigger', 'trigger', 0, 200, {
@@ -273,7 +273,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Trend Scout',
             role: 'trend researcher',
-            emoji: '📡',
+            emoji: 'Broadcast',
             color: '#38bdf8',
             tools: ['hackernews_top', 'reddit_top', 'reddit_search', 'web_search', 'recall'],
             maxSteps: 10,
@@ -288,7 +288,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Social Lead',
             role: 'head of social',
-            emoji: '🎯',
+            emoji: 'Target',
             color: '#f472b6',
             tools: ['remember'],
             maxSteps: 12,
@@ -297,17 +297,17 @@ const RAW: Template[] = [
           }),
           prompt: 'Brief:\n{{trigger}}\n\nToday\'s topics:\n{{input}}',
         }),
-        N('wx', 'agent', 400, 470, { label: 'X writer', agent: platformWriter('X', 'X Writer', '𝕏', '#e5e7eb', 'Write either one punchy post (≤ 270 chars) or a 4-6 post thread when the topic needs depth. Hook first, specifics, no hashtags. Separate thread posts with ---. Do NOT save to outbox; return the text.') }),
-        N('wt', 'agent', 620, 470, { label: 'Threads writer', agent: platformWriter('Threads', 'Threads Writer', '🧵', '#c084fc', 'One conversational post (≤ 500 chars) ending with a question that invites replies. Do NOT save to outbox; return the text.') }),
-        N('wi', 'agent', 840, 470, { label: 'Instagram writer', agent: platformWriter('Instagram', 'Instagram Writer', '📸', '#fb7185', 'A 5-slide carousel ("Slide N:" ≤ 15 words each) + caption (hook first line, ≤ 120 words) + 8 hashtags. Do NOT save to outbox; return the text.') }),
-        N('wr', 'agent', 1060, 470, { label: 'Reddit writer', agent: platformWriter('Reddit', 'Reddit Writer', '👽', '#fb923c', 'Suggest one subreddit and a value-first discussion post (title + body, no links, no self-promo). Do NOT save to outbox; return the text.') }),
+        N('wx', 'agent', 400, 470, { label: 'X writer', agent: platformWriter('X', 'X Writer', 'XLogo', '#e5e7eb', 'Write either one punchy post (≤ 270 chars) or a 4-6 post thread when the topic needs depth. Hook first, specifics, no hashtags. Separate thread posts with ---. Do NOT save to outbox; return the text.') }),
+        N('wt', 'agent', 620, 470, { label: 'Threads writer', agent: platformWriter('Threads', 'Threads Writer', 'ThreadsLogo', '#c084fc', 'One conversational post (≤ 500 chars) ending with a question that invites replies. Do NOT save to outbox; return the text.') }),
+        N('wi', 'agent', 840, 470, { label: 'Instagram writer', agent: platformWriter('Instagram', 'Instagram Writer', 'InstagramLogo', '#fb7185', 'A 5-slide carousel ("Slide N:" ≤ 15 words each) + caption (hook first line, ≤ 120 words) + 8 hashtags. Do NOT save to outbox; return the text.') }),
+        N('wr', 'agent', 1060, 470, { label: 'Reddit writer', agent: platformWriter('Reddit', 'Reddit Writer', 'RedditLogo', '#fb923c', 'Suggest one subreddit and a value-first discussion post (title + body, no links, no self-promo). Do NOT save to outbox; return the text.') }),
         N('approve', 'approval', 940, 190, { label: 'Approve posts', message: "Edit today's posts. Approving sends them to the publisher." }),
         N('pub', 'agent', 1240, 180, {
           label: 'Publisher',
           agent: A({
             name: 'Publisher',
             role: 'social media publisher',
-            emoji: '📤',
+            emoji: 'Export',
             color: '#34d399',
             tools: ['save_to_outbox', 'post_x', 'post_threads', 'post_bluesky'],
             maxSteps: 10,
@@ -323,12 +323,12 @@ const RAW: Template[] = [
   {
     id: 'reddit-listener',
     name: 'Reddit Listener',
-    emoji: '👂',
+    emoji: 'Ear',
     category: 'Social',
     description: 'Find Reddit threads where people ask for what you offer, and draft genuinely helpful replies for you to post.',
     flow: {
       name: 'Reddit Listener',
-      emoji: '👂',
+      emoji: 'Ear',
       description: 'Social listening + reply drafts, human-posted.',
       nodes: [
         N('trigger', 'trigger', 0, 140, { label: 'Product + keywords', mode: 'manual', inputHint: 'What you offer, keywords, subreddits', defaultInput: 'Product: Agent Factory, a local app to build AI agent teams. Keywords: automate content, AI agents, n8n alternative. Subreddits: SideProject, automation, indiehackers' }),
@@ -337,7 +337,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Listener',
             role: 'community researcher',
-            emoji: '👂',
+            emoji: 'Ear',
             color: '#fb923c',
             tools: ['reddit_search', 'reddit_top'],
             maxSteps: 10,
@@ -351,7 +351,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Reply Drafter',
             role: 'helpful community member',
-            emoji: '💬',
+            emoji: 'ChatCircleDots',
             color: '#34d399',
             tools: ['save_to_outbox'],
             maxSteps: 8,
@@ -368,12 +368,12 @@ const RAW: Template[] = [
   {
     id: 'idea-triage',
     name: 'Idea Triage',
-    emoji: '🗂️',
+    emoji: 'Folders',
     category: 'Starter',
     description: 'Dump any idea; a router sends it to the right specialist (video script, thread, or app spec). Shows how routing works.',
     flow: {
       name: 'Idea Triage',
-      emoji: '🗂️',
+      emoji: 'Folders',
       description: 'A router picks the right specialist for each idea.',
       nodes: [
         N('trigger', 'trigger', 0, 200, { label: 'Raw idea', mode: 'manual', defaultInput: 'A video about the 5 tools I use to edit videos 10x faster' }),
@@ -386,9 +386,9 @@ const RAW: Template[] = [
             { id: 'app', label: 'App', match: 'An idea for software, a tool or a product' },
           ],
         }),
-        N('script', 'agent', 640, 40, { label: 'Scriptwriter', agent: A({ name: 'Scriptwriter', role: 'YouTube scriptwriter', emoji: '🎥', color: '#f59e0b', instructions: 'Write a tight script: 3 title options, a 15-second hook, beats with B-roll notes, and a CTA. Target 6-8 minutes.' }) }),
-        N('thread', 'agent', 640, 200, { label: 'Thread writer', agent: A({ name: 'Thread Writer', role: 'X/Threads writer', emoji: '🧵', color: '#c084fc', instructions: 'Write a 6-post thread with a strong hook. Separate posts with ---.' }) }),
-        N('spec', 'agent', 640, 360, { label: 'Spec writer', agent: A({ name: 'Spec Writer', role: 'product manager', emoji: '📋', color: '#38bdf8', instructions: 'Write a one-page MVP spec: problem, user, 5 features max, screens, stack, 1-day plan.' }) }),
+        N('script', 'agent', 640, 40, { label: 'Scriptwriter', agent: A({ name: 'Scriptwriter', role: 'YouTube scriptwriter', emoji: 'VideoCamera', color: '#f59e0b', instructions: 'Write a tight script: 3 title options, a 15-second hook, beats with B-roll notes, and a CTA. Target 6-8 minutes.' }) }),
+        N('thread', 'agent', 640, 200, { label: 'Thread writer', agent: A({ name: 'Thread Writer', role: 'X/Threads writer', emoji: 'ThreadsLogo', color: '#c084fc', instructions: 'Write a 6-post thread with a strong hook. Separate posts with ---.' }) }),
+        N('spec', 'agent', 640, 360, { label: 'Spec writer', agent: A({ name: 'Spec Writer', role: 'product manager', emoji: 'ClipboardText', color: '#38bdf8', instructions: 'Write a one-page MVP spec: problem, user, 5 features max, screens, stack, 1-day plan.' }) }),
         N('out', 'output', 960, 200, { label: 'Result', saveTo: 'outputs/idea-{stamp}.md' }),
       ],
       edges: [E('trigger', 'router'), E('router', 'script', 'route-video'), E('router', 'thread', 'route-post'), E('router', 'spec', 'route-app'), E('script', 'out'), E('thread', 'out'), E('spec', 'out')],
@@ -397,12 +397,12 @@ const RAW: Template[] = [
   {
     id: 'outlier-scout',
     name: 'Outlier Scout',
-    emoji: '📈',
+    emoji: 'TrendUp',
     category: 'Content',
     description: 'Finds short videos in your niche that beat their creator\'s usual views this week, explains the hook and format, then writes hooks for you.',
     flow: {
       name: 'Outlier Scout',
-      emoji: '📈',
+      emoji: 'TrendUp',
       description: 'What is over-performing in my niche this week, why, and how I can use it.',
       nodes: [
         N('trigger', 'trigger', 0, 120, { label: 'Niche', mode: 'manual', inputHint: 'Your niche, e.g. "AI tools for creators"', defaultInput: 'AI tools for solo creators' }),
@@ -412,7 +412,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Outlier Scout',
             role: 'short-form trend analyst',
-            emoji: '📈',
+            emoji: 'TrendUp',
             color: '#34d399',
             tools: ['web_search', 'fetch_url', 'reddit_search'],
             maxSteps: 14,
@@ -427,7 +427,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Hook Writer',
             role: 'short-form hook writer',
-            emoji: '🪝',
+            emoji: 'Magnet',
             color: '#f472b6',
             tools: ['recall'],
             maxSteps: 4,
@@ -442,12 +442,12 @@ const RAW: Template[] = [
   {
     id: 'trial-reel-judge',
     name: 'Trial Reel Judge',
-    emoji: '⚖️',
+    emoji: 'Scales',
     category: 'Content',
     description: 'Paste the stats of two trial reels (A/B). It picks a winner on retention, shares and saves, says if it\'s too early to tell, and suggests the next test.',
     flow: {
       name: 'Trial Reel Judge',
-      emoji: '⚖️',
+      emoji: 'Scales',
       description: 'Compare two versions of a reel on the numbers that matter.',
       nodes: [
         N('trigger', 'trigger', 0, 120, {
@@ -463,7 +463,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Reel Analyst',
             role: 'short-form performance analyst',
-            emoji: '📊',
+            emoji: 'ChartBar',
             color: '#60a5fa',
             tools: ['remember'],
             maxSteps: 4,
@@ -480,12 +480,12 @@ const RAW: Template[] = [
   {
     id: 'demo-launch-kit',
     name: 'Demo Launch Kit',
-    emoji: '🎥',
+    emoji: 'VideoCamera',
     category: 'Apps',
     description: 'Drop a screen-recorded product demo (e.g. from Recordly) into workspace/inbox/demos and get vertical teaser clips, a cover frame, an X thread and a LinkedIn post.',
     flow: {
       name: 'Demo Launch Kit',
-      emoji: '🎥',
+      emoji: 'VideoCamera',
       description: 'A finished demo video in, clips and launch posts out.',
       nodes: [
         N('trigger', 'trigger', 0, 220, {
@@ -503,7 +503,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Demo Analyst',
             role: 'product demo analyst',
-            emoji: '🔬',
+            emoji: 'Microscope',
             color: '#38bdf8',
             tools: ['video_probe', 'transcribe'],
             maxSteps: 5,
@@ -518,7 +518,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Clip Maker',
             role: 'short-form video editor',
-            emoji: '✂️',
+            emoji: 'Scissors',
             color: '#f472b6',
             tools: ['video_make_short', 'video_thumbnail'],
             maxSteps: 6,
@@ -529,12 +529,12 @@ const RAW: Template[] = [
         N('x', 'agent', 640, 240, {
           label: 'X writer',
           prompt: 'Demo brief:\n{{node.Demo analyst}}',
-          agent: platformWriter('X', 'X Writer', '𝕏', '#e5e7eb', 'Write a 4-6 post launch thread for this product. Post 1 shows the result the viewer gets (not the feature list) in under 240 chars. One idea per post, ≤ 270 chars each, no hashtags, last post has the CTA. Mark where the demo clip goes with [clip]. Separate posts with a line containing only ---.'),
+          agent: platformWriter('X', 'X Writer', 'XLogo', '#e5e7eb', 'Write a 4-6 post launch thread for this product. Post 1 shows the result the viewer gets (not the feature list) in under 240 chars. One idea per post, ≤ 270 chars each, no hashtags, last post has the CTA. Mark where the demo clip goes with [clip]. Separate posts with a line containing only ---.'),
         }),
         N('li', 'agent', 640, 420, {
           label: 'LinkedIn writer',
           prompt: 'Demo brief:\n{{node.Demo analyst}}',
-          agent: platformWriter('LinkedIn', 'LinkedIn Writer', '💼', '#60a5fa', 'Write one LinkedIn launch post (120-200 words): the problem in the first line, what the demo shows, one honest limitation or "who it is not for", and a question at the end. Max 3 hashtags.'),
+          agent: platformWriter('LinkedIn', 'LinkedIn Writer', 'LinkedinLogo', '#60a5fa', 'Write one LinkedIn launch post (120-200 words): the problem in the first line, what the demo shows, one honest limitation or "who it is not for", and a question at the end. Max 3 hashtags.'),
         }),
         N('out', 'output', 980, 240, { label: 'Launch kit', saveTo: 'outputs/demo-launch-{stamp}.md' }),
       ],
@@ -544,12 +544,12 @@ const RAW: Template[] = [
   {
     id: 'reel-editor',
     name: 'Reel Editor (skill)',
-    emoji: '🎞️',
+    emoji: 'FilmStrip',
     category: 'Video',
     description: 'A face-cam clip plus your script in, an edited 1080x1920 reel out: dead air cut, graded, word-synced kinetic captions, SFX. Uses the reel-edit skill, plus the effects skill if you ask for effects.',
     flow: {
       name: 'Reel Editor',
-      emoji: '🎞️',
+      emoji: 'FilmStrip',
       description: 'Edits a talking-head reel with the reel-edit skill.',
       nodes: [
         N('trigger', 'trigger', 0, 120, {
@@ -564,7 +564,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Reel Editor',
             role: 'short-form video editor',
-            emoji: '🎞️',
+            emoji: 'FilmStrip',
             color: '#f472b6',
             tools: [],
             skills: ['reel-edit', 'effects'],
@@ -584,12 +584,12 @@ const RAW: Template[] = [
   {
     id: 'reel-effects',
     name: 'Reel Effects (skill)',
-    emoji: '✨',
+    emoji: 'Sparkle',
     category: 'Video',
     description: 'Add face-tracked effects to a talking-head video (orbit, spotlight, checklist, comment box, punch-in zoom and 46 more). Uses the effects Claude Code skill; checks still frames before the full render.',
     flow: {
       name: 'Reel Effects',
-      emoji: '✨',
+      emoji: 'Sparkle',
       description: 'Your video plus the effects you want, back as a finished draft to watch before posting.',
       nodes: [
         N('trigger', 'trigger', 0, 120, {
@@ -604,7 +604,7 @@ const RAW: Template[] = [
           agent: A({
             name: 'Effects Artist',
             role: 'motion graphics editor',
-            emoji: '✨',
+            emoji: 'Sparkle',
             color: '#d946ef',
             tools: [],
             skills: ['effects'],

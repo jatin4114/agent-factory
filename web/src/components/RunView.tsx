@@ -1,4 +1,4 @@
-import { ArrowRight, Bot, ChevronDown, ChevronRight, Hand, Info, Wrench, XCircle } from 'lucide-react';
+import { ArrowRight, Robot, CaretDown, CaretRight, HandPalm, Info, Wrench, XCircle } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 import type { Run, RunNodeState, Step } from '../../../shared/types';
 import { api, duration, timeAgo } from '../api';
@@ -11,7 +11,7 @@ function Collapsible({ title, children, defaultOpen = false, right }: { title: R
   return (
     <div className="rounded-lg border border-line bg-black/20">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-1.5 px-2.5 py-2 text-left text-[12px] font-medium text-ink-2 hover:text-ink">
-        {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+        {open ? <CaretDown className="size-3.5" /> : <CaretRight className="size-3.5" />}
         <span className="flex-1">{title}</span>
         {right}
       </button>
@@ -21,12 +21,12 @@ function Collapsible({ title, children, defaultOpen = false, right }: { title: R
 }
 
 const stepIcon: Record<Step['type'], ReactNode> = {
-  llm: <Bot className="size-3.5 text-violet-300" />,
+  llm: <Robot className="size-3.5 text-accent-2" />,
   tool: <Wrench className="size-3.5 text-teal-300" />,
-  delegate: <ArrowRight className="size-3.5 text-fuchsia-300" />,
+  delegate: <ArrowRight className="size-3.5 text-accent-2" />,
   log: <Info className="size-3.5 text-ink-3" />,
   error: <XCircle className="size-3.5 text-rose-400" />,
-  approval: <Hand className="size-3.5 text-amber-300" />,
+  approval: <HandPalm className="size-3.5 text-amber-300" />,
 };
 
 export function StepList({ steps }: { steps: Step[] }) {
@@ -53,7 +53,7 @@ function StepRow({ s }: { s: Step }) {
       </>
     ) : s.type === 'delegate' ? (
       <>
-        <span className="text-ink-3">delegated to</span> <code className="text-fuchsia-200">{s.tool?.replace('delegate_to_', '')}</code>
+        <span className="text-ink-3">delegated to</span> <code className="text-accent-2">{s.tool?.replace('delegate_to_', '')}</code>
       </>
     ) : s.type === 'error' ? (
       <>
@@ -76,7 +76,7 @@ function StepRow({ s }: { s: Step }) {
     <div className="text-[12px]">
       <button disabled={!hasBody} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1.5 text-left disabled:cursor-default">
         {head}
-        {hasBody && <ChevronRight className={cx('ml-auto size-3 text-ink-3 transition-transform', open && 'rotate-90')} />}
+        {hasBody && <CaretRight className={cx('ml-auto size-3 text-ink-3 transition-transform', open && 'rotate-90')} />}
       </button>
       {!open && s.type === 'llm' && s.text && <div className="mt-0.5 line-clamp-2 text-[11.5px] text-ink-3">{s.text}</div>}
       {open && (

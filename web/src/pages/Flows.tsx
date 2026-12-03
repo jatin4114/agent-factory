@@ -1,10 +1,11 @@
-import { Clock, Copy, MoreHorizontal, Play, Plus, Trash2, Workflow, FolderInput } from 'lucide-react';
+import { Clock, Copy, DotsThree, Play, Plus, Trash, TreeStructure, TrayArrowDown } from '@phosphor-icons/react';
 import { useState } from 'react';
 import type { Flow, Run } from '../../../shared/types';
 import { api, timeAgo } from '../api';
 import { go } from '../router';
 import { useStore } from '../store';
 import { Badge, Button, Card, Empty, PageHeader, STATUS_TONE, StatusDot } from '../ui';
+import { GlyphTile } from '../components/Glyph';
 
 export default function Flows() {
   const { flows, runs, schedules, toast, loadFlows } = useStore();
@@ -41,7 +42,7 @@ export default function Flows() {
         }
       />
       {flows.length === 0 ? (
-        <Empty icon={<Workflow />} title="No teams yet" action={<Button variant="primary" onClick={() => go('/')}>Start from a template or describe one</Button>}>
+        <Empty icon={<TreeStructure />} title="No teams yet" action={<Button variant="primary" onClick={() => go('/')}>Start from a template or describe one</Button>}>
           Teams are groups of agents that work together on a goal.
         </Empty>
       ) : (
@@ -56,7 +57,7 @@ export default function Flows() {
             return (
               <Card key={f.id} className="group relative flex flex-col p-4" onClick={() => go(`/flow/${f.id}`)}>
                 <div className="flex items-start gap-3">
-                  <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/[0.05] text-[20px]">{f.emoji}</div>
+                  <GlyphTile name={f.emoji} color={agents[0]?.data.agent?.color} fallback="Sparkle" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold">{f.name}</div>
                     <div className="line-clamp-2 text-[12.5px] text-ink-3">{f.description || `${f.nodes.length} blocks`}</div>
@@ -68,26 +69,26 @@ export default function Flows() {
                       setMenu(menu === f.id ? null : f.id);
                     }}
                   >
-                    <MoreHorizontal className="size-4" />
+                    <DotsThree className="size-4" />
                   </button>
                   {menu === f.id && (
-                    <div className="absolute right-3 top-11 z-20 w-40 rounded-xl border border-line-2 bg-panel-3 p-1 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                    <div className="absolute right-3 top-11 z-20 w-40 rounded-xl border border-line-2 bg-panel-3 p-1 shadow-pop" onClick={(e) => e.stopPropagation()}>
                       <MenuItem icon={<Copy />} onClick={() => (setMenu(null), dup(f))}>
                         Duplicate
                       </MenuItem>
-                      <MenuItem icon={<Trash2 />} danger onClick={() => (setMenu(null), remove(f))}>
+                      <MenuItem icon={<Trash />} danger onClick={() => (setMenu(null), remove(f))}>
                         Delete
                       </MenuItem>
                     </div>
                   )}
                 </div>
-                <div className="mt-3 flex -space-x-1">
+                <div className="mt-3 flex items-center gap-1">
                   {agents.slice(0, 8).map((n) => (
-                    <span key={n.id} className="grid size-6 place-items-center rounded-full border-2 border-panel text-[11px]" style={{ background: `${n.data.agent!.color}33` }} title={n.data.label}>
-                      {n.data.agent!.emoji}
+                    <span key={n.id} title={n.data.label}>
+                      <GlyphTile name={n.data.agent!.emoji} color={n.data.agent!.color} size="sm" />
                     </span>
                   ))}
-                  {agents.length > 8 && <span className="grid size-6 place-items-center rounded-full border-2 border-panel bg-white/10 text-[10px]">+{agents.length - 8}</span>}
+                  {agents.length > 8 && <span className="grid size-6 place-items-center rounded-md bg-white/[0.06] text-[10px] text-ink-2">+{agents.length - 8}</span>}
                 </div>
                 <div className="mt-4 flex items-center gap-2 border-t border-line pt-3 text-[12px] text-ink-3">
                   {last ? (
@@ -99,7 +100,7 @@ export default function Flows() {
                   )}
                   {trig?.data.mode === 'watch' && trig.data.watchEnabled && (
                     <Badge tone="green">
-                      <FolderInput className="size-3" /> {trig.data.watchFolder || 'inbox'}
+                      <TrayArrowDown className="size-3" /> {trig.data.watchFolder || 'inbox'}
                     </Badge>
                   )}
                   {sched && (

@@ -1,4 +1,5 @@
-import { BookmarkPlus, Copy, Crown, Library, Plus, Trash2, Unlink, X } from 'lucide-react';
+import { BookmarkSimple, Copy, Crown, Books, Plus, Trash, LinkBreak, X } from '@phosphor-icons/react';
+import { Glyph } from './Glyph';
 import { useMemo, useState } from 'react';
 import type { AgentConfig, AgentDef, NodeData, RouteDef, Run } from '../../../shared/types';
 import { DEFAULT_AGENT } from '../../../shared/types';
@@ -43,8 +44,8 @@ export function Inspector({
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
-        <div className="grid size-8 place-items-center rounded-lg text-[15px] [&_svg]:size-4" style={{ background: `${d.agent?.color ?? meta.color}22`, color: d.agent?.color ?? meta.color }}>
-          {d.agent?.emoji ?? meta.icon}
+        <div className="grid size-8 place-items-center rounded-lg ring-1 ring-inset [&_svg]:size-[18px]" style={{ background: `${d.agent?.color ?? meta.color}1f`, color: d.agent?.color ?? meta.color, ['--tw-ring-color' as string]: `${d.agent?.color ?? meta.color}33` }}>
+          {d.agent ? <Glyph name={d.agent.emoji} fallback={node.type === 'supervisor' ? 'Crown' : 'Robot'} /> : meta.icon}
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{d.label}</div>
@@ -54,7 +55,7 @@ export function Inspector({
           <Copy className="size-4" />
         </Button>
         <Button variant="ghost" size="icon" title="Delete (Del)" onClick={onDelete}>
-          <Trash2 className="size-4" />
+          <Trash className="size-4" />
         </Button>
         <Button variant="ghost" size="icon" onClick={onClose}>
           <X className="size-4" />
@@ -181,7 +182,7 @@ function AgentNodeForm({ d, set, isLead, workers }: { d: NodeData; set: (p: Part
       <div className="flex items-center gap-2">
         {linked ? (
           <Badge tone="violet">
-            <Library className="size-3" /> Library: {linked.name}
+            <Books className="size-3" /> Library: {linked.name}
           </Badge>
         ) : (
           <Badge>Local to this team</Badge>
@@ -189,22 +190,22 @@ function AgentNodeForm({ d, set, isLead, workers }: { d: NodeData; set: (p: Part
         <div className="ml-auto flex gap-1">
           {linked && (
             <Button size="sm" variant="ghost" title="Unlink from library" onClick={() => set({ agentId: undefined })}>
-              <Unlink className="size-3.5" />
+              <LinkBreak className="size-3.5" />
             </Button>
           )}
-          <Button size="sm" variant="ghost" icon={<BookmarkPlus className="size-3.5" />} onClick={saveToLibrary}>
+          <Button size="sm" variant="ghost" icon={<BookmarkSimple className="size-3.5" />} onClick={saveToLibrary}>
             {linked ? 'Update library' : 'Save to library'}
           </Button>
         </div>
       </div>
       {isLead && (
-        <div className="rounded-xl border border-fuchsia-500/25 bg-fuchsia-500/[0.06] p-3 text-[12px] text-fuchsia-100/90">
+        <div className="rounded-xl border border-accent/25 bg-accent/[0.06] p-3 text-[12px] text-accent-2/90">
           <div className="mb-1 flex items-center gap-1.5 font-medium">
             <Crown className="size-3.5" /> Team lead
           </div>
           Drag from the <b>team</b> handle (bottom) to agents to make them workers. The lead plans, delegates, reviews and delivers.
           <div className="mt-2 flex flex-wrap gap-1">
-            {workers.length ? workers.map((w) => <Badge key={w.id} tone="pink">{w.data.agent?.emoji} {w.data.label}</Badge>) : <span className="text-fuchsia-200/60">No workers connected yet.</span>}
+            {workers.length ? workers.map((w) => <Badge key={w.id} tone="accent"><Glyph name={w.data.agent?.emoji} className="size-3" /> {w.data.label}</Badge>) : <span className="text-accent-2/60">No workers connected yet.</span>}
           </div>
         </div>
       )}
@@ -226,7 +227,7 @@ function AgentNodeForm({ d, set, isLead, workers }: { d: NodeData; set: (p: Part
             <option value="">Choose an agent…</option>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.emoji} {a.name} — {a.role}
+                {a.name} — {a.role}
               </option>
             ))}
           </Select>
@@ -322,7 +323,7 @@ function ToolForm({ d, set }: { d: NodeData; set: (p: Partial<NodeData>) => void
         label="Arguments (JSON)"
         right={
           info && (
-            <button className="text-[11.5px] text-violet-300 hover:underline" onClick={() => set({ args: skeleton })}>
+            <button className="text-[11.5px] text-accent-2 hover:underline" onClick={() => set({ args: skeleton })}>
               Fill from schema
             </button>
           )

@@ -1,4 +1,4 @@
-import { CheckCircle2, Loader2, Sparkles, XCircle } from 'lucide-react';
+import { CheckCircle, CircleNotch, Sparkle, XCircle } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useStore } from '../store';
@@ -46,18 +46,18 @@ export function ClaudePlanCard({ compact }: { compact?: boolean }) {
   }
 
   return (
-    <Card className={cx('relative overflow-hidden p-5', active ? 'border-emerald-500/30' : 'border-violet-500/35')}>
-      <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-violet-600/20 blur-3xl" />
+    <Card className={cx('relative overflow-hidden p-5', active ? 'border-line-2' : 'border-accent/35')}>
+      
       <div className="relative flex flex-wrap items-start gap-4">
-        <div className="grad-bg grid size-10 shrink-0 place-items-center rounded-xl">
-          <Sparkles className="size-5 text-white" />
+        <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#d97757]/30 bg-[#d97757]/12 text-[#e8957a]">
+          <Sparkle weight="fill" className="size-5" />
         </div>
         <div className="min-w-[260px] flex-1">
           <div className="flex items-center gap-2 text-[15px] font-semibold">
             Use my Claude plan
             {active && (
               <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-300">
-                <CheckCircle2 className="size-3" /> active · {settings?.defaultModel.model}
+                <CheckCircle className="size-3" /> active · {settings?.defaultModel.model}
               </span>
             )}
           </div>
@@ -68,11 +68,11 @@ export function ClaudePlanCard({ compact }: { compact?: boolean }) {
           <div className="mt-2 flex items-center gap-1.5 text-[11.5px]">
             {!status ? (
               <span className="flex items-center gap-1 text-ink-3">
-                <Loader2 className="size-3 animate-spin" /> Looking for Claude Code…
+                <CircleNotch className="size-3 animate-spin" /> Looking for Claude Code…
               </span>
             ) : status.path ? (
               <span className="flex min-w-0 items-center gap-1 text-ink-3" title={status.path}>
-                <CheckCircle2 className="size-3 shrink-0 text-emerald-400" /> Found Claude Code {status.version.replace(' (Claude Code)', '')}
+                <CheckCircle className="size-3 shrink-0 text-emerald-400" /> Found Claude Code {status.version.replace(' (Claude Code)', '')}
               </span>
             ) : (
               <span className="flex items-center gap-1 text-rose-300">

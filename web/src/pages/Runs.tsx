@@ -1,4 +1,5 @@
-import { ArrowLeft, ExternalLink, FlaskConical, History, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowSquareOut, Flask, ClockCounterClockwise, Trash } from '@phosphor-icons/react';
+import { Glyph, GlyphTile } from '../components/Glyph';
 import { useEffect, useState } from 'react';
 import type { Run } from '../../../shared/types';
 import { api, duration, timeAgo } from '../api';
@@ -32,18 +33,18 @@ function RunList() {
         }
       />
       {list.length === 0 ? (
-        <Empty icon={<History />} title="No runs here yet">
+        <Empty icon={<ClockCounterClockwise />} title="No runs here yet">
           Run a team from its editor or the Teams page.
         </Empty>
       ) : (
         <Card className="divide-y divide-line">
           {list.map((r) => (
             <a key={r.id} href={`#/runs/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.02]">
-              <span className="text-[18px]">{r.flowEmoji}</span>
+              <GlyphTile name={r.flowEmoji} size="sm" fallback="Sparkle" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 font-medium">
                   {r.flowName}
-                  {r.dryRun && <FlaskConical className="size-3.5 text-sky-300" />}
+                  {r.dryRun && <Flask className="size-3.5 text-sky-300" />}
                   {r.trigger === 'schedule' && <Badge tone="green">scheduled</Badge>}
                   {r.trigger === 'watch' && <Badge tone="green">new file</Badge>}
                 </div>
@@ -86,7 +87,7 @@ function RunDetail({ id }: { id: string }) {
           <h1 className="truncate text-[20px] font-semibold">{r.flowName}</h1>
           <div className="truncate text-[12.5px] text-ink-3">{r.input || '(no input)'}</div>
         </div>
-        <Button variant="ghost" icon={<ExternalLink className="size-4" />} onClick={() => go(`/flow/${r.flowId}`)}>
+        <Button variant="ghost" icon={<ArrowSquareOut className="size-4" />} onClick={() => go(`/flow/${r.flowId}`)}>
           Open team
         </Button>
         <Button
@@ -98,7 +99,7 @@ function RunDetail({ id }: { id: string }) {
             go('/runs');
           }}
         >
-          <Trash2 className="size-4" />
+          <Trash className="size-4" />
         </Button>
       </div>
       <div className="mb-5">
@@ -114,7 +115,7 @@ function RunDetail({ id }: { id: string }) {
             return (
               <button key={n.id} onClick={() => setSel(n.id)} className={cx('flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] hover:bg-white/[0.04]', selNode?.id === n.id && 'bg-white/[0.07]')}>
                 <StatusDot status={st.status} />
-                <span className="w-5 text-center">{n.data.agent?.emoji ?? '·'}</span>
+                <span className="grid w-5 place-items-center text-ink-3">{n.data.agent ? <Glyph name={n.data.agent.emoji} className="size-3.5" /> : '·'}</span>
                 <span className="flex-1 truncate">{n.data.label}</span>
                 <span className="text-[11px] text-ink-3">{duration(st.startedAt, st.endedAt)}</span>
               </button>
@@ -124,7 +125,7 @@ function RunDetail({ id }: { id: string }) {
         {selNode && (
           <Card className="p-5">
             <div className="mb-4 flex items-center gap-2">
-              <span className="text-[18px]">{selNode.data.agent?.emoji}</span>
+              {selNode.data.agent && <GlyphTile name={selNode.data.agent.emoji} color={selNode.data.agent.color} />}
               <span className="font-semibold">{selNode.data.label}</span>
               <span className="text-[12px] text-ink-3">{selNode.data.agent?.role ?? selNode.type}</span>
             </div>

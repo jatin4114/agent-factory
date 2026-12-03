@@ -1,12 +1,4 @@
-import {
-  Check,
-  Download,
-  FolderOpen,
-  Puzzle,
-  RefreshCw,
-  Search,
-  TerminalSquare,
-} from "lucide-react";
+import { Check, DownloadSimple, FolderOpen, PuzzlePiece, ArrowsClockwise, MagnifyingGlass, TerminalWindow } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from "react";
 import type { SkillInfo } from "../../../shared/types";
 import { api } from "../api";
@@ -58,11 +50,11 @@ export function SkillPicker({
     <div className="space-y-2">
       <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-ink-3">
         <span className="flex items-center gap-1.5">
-          <Puzzle className="size-3.5" /> Claude Code skills
+          <PuzzlePiece className="size-3.5" /> Claude Code skills
         </span>
         <a
           href="#/tools?tab=skills"
-          className="font-normal normal-case tracking-normal text-violet-300 hover:underline"
+          className="font-normal normal-case tracking-normal text-accent-2 hover:underline"
         >
           Install skills
         </a>
@@ -84,7 +76,7 @@ export function SkillPicker({
         <div className="space-y-1.5">
           {skills.length > 5 && (
             <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 size-4 text-ink-3" />
+              <MagnifyingGlass className="absolute left-2.5 top-2.5 size-4 text-ink-3" />
               <Input
                 className="pl-8"
                 placeholder={`Search ${skills.length} skills…`}
@@ -154,7 +146,7 @@ export function SkillPicker({
           shell ? "border-amber-500/40 bg-amber-500/[0.06]" : "border-line",
         )}
       >
-        <TerminalSquare className="mt-0.5 size-4 shrink-0 text-amber-300" />
+        <TerminalWindow className="mt-0.5 size-4 shrink-0 text-amber-300" />
         <div className="min-w-0 flex-1">
           <div className="text-[12.5px] font-medium">Shell and file access</div>
           <div className="text-[11.5px] leading-snug text-ink-3">
@@ -212,7 +204,7 @@ export function SkillsManager() {
           <Button
             variant="primary"
             loading={busy}
-            icon={<Download className="size-4" />}
+            icon={<DownloadSimple className="size-4" />}
             onClick={install}
           >
             Install
@@ -229,7 +221,7 @@ export function SkillsManager() {
         <Button
           size="sm"
           variant="ghost"
-          icon={<RefreshCw className="size-3.5" />}
+          icon={<ArrowsClockwise className="size-3.5" />}
           onClick={reload}
         >
           Refresh
@@ -242,7 +234,7 @@ export function SkillsManager() {
         {skills?.map((s) => (
           <Card key={s.dir} className="p-4">
             <div className="flex items-center gap-2">
-              <Puzzle className="size-4 text-violet-300" />
+              <PuzzlePiece className="size-4 text-accent-2" />
               <span className="font-semibold">{s.name}</span>
               <Badge>
                 {s.source === "user" ? "~/.claude/skills" : "installed"}

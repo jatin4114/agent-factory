@@ -1,4 +1,4 @@
-import { Bot, Boxes, FolderOpen, Inbox, LayoutDashboard, Loader2, Send, Settings as Cog, Wrench, Workflow, History, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
+import { Robot, Factory, FolderOpen, Tray, House, CircleNotch, PaperPlaneTilt, GearSix as Cog, Wrench, TreeStructure, ClockCounterClockwise, CheckCircle, Warning, Info } from '@phosphor-icons/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useStore } from './store';
 import { useRoute } from './router';
@@ -49,7 +49,7 @@ export default function App() {
   if (!ready)
     return (
       <div className="grid h-full place-items-center">
-        <Loader2 className="size-6 animate-spin text-ink-3" />
+        <CircleNotch className="size-6 animate-spin text-ink-3" />
       </div>
     );
 
@@ -105,52 +105,76 @@ function Sidebar({ compact, section }: { compact: boolean; section: string }) {
   const drafts = useStore((s) => s.outbox.filter((o) => o.status === 'draft').length);
   const active = useStore((s) => Object.values(s.runs).filter((r) => r.status === 'running' || r.status === 'waiting').length);
   const connected = useStore((s) => s.connected);
-  const items: { id: string; href: string; label: string; icon: ReactNode; badge?: number; tone?: string }[] = [
-    { id: '', href: '#/', label: 'Home', icon: <LayoutDashboard /> },
-    { id: 'flows', href: '#/flows', label: 'Teams', icon: <Workflow /> },
-    { id: 'agents', href: '#/agents', label: 'Agents', icon: <Bot /> },
-    { id: 'tools', href: '#/tools', label: 'Tools & plugins', icon: <Wrench /> },
-    { id: 'runs', href: '#/runs', label: 'Runs', icon: <History />, badge: active, tone: 'bg-violet-500' },
-    { id: 'inbox', href: '#/inbox', label: 'Approvals', icon: <Inbox />, badge: pending, tone: 'bg-amber-500' },
-    { id: 'outbox', href: '#/outbox', label: 'Outbox', icon: <Send />, badge: drafts, tone: 'bg-fuchsia-500' },
-    { id: 'files', href: '#/files', label: 'Files', icon: <FolderOpen /> },
+  type Item = { id: string; href: string; label: string; icon: ReactNode; badge?: number; tone?: string };
+  const groups: { title: string; items: Item[] }[] = [
+    {
+      title: 'Build',
+      items: [
+        { id: '', href: '#/', label: 'Home', icon: <House /> },
+        { id: 'flows', href: '#/flows', label: 'Teams', icon: <TreeStructure /> },
+        { id: 'agents', href: '#/agents', label: 'Agents', icon: <Robot /> },
+        { id: 'tools', href: '#/tools', label: 'Tools & skills', icon: <Wrench /> },
+      ],
+    },
+    {
+      title: 'Operate',
+      items: [
+        { id: 'runs', href: '#/runs', label: 'Runs', icon: <ClockCounterClockwise />, badge: active, tone: 'bg-sky-500/20 text-sky-300' },
+        { id: 'inbox', href: '#/inbox', label: 'Approvals', icon: <Tray />, badge: pending, tone: 'bg-amber-400 text-black' },
+        { id: 'outbox', href: '#/outbox', label: 'Outbox', icon: <PaperPlaneTilt />, badge: drafts, tone: 'bg-white/10 text-ink-2' },
+        { id: 'files', href: '#/files', label: 'Files', icon: <FolderOpen /> },
+      ],
+    },
   ];
   const sel = section === 'flow' ? 'flows' : section;
-  const link = (it: (typeof items)[number]) => (
-    <a
-      key={it.id}
-      href={it.href}
-      title={it.label}
-      className={cx(
-        'group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors [&_svg]:size-[17px]',
-        sel === it.id ? 'bg-white/[0.08] text-ink' : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink-2',
-        compact && 'justify-center px-0',
-      )}
-    >
-      {it.icon}
-      {!compact && <span className="flex-1 font-medium">{it.label}</span>}
-      {!!it.badge && <span className={cx('grid min-w-[18px] place-items-center rounded-full px-1 text-[10.5px] font-semibold text-white', it.tone, compact && 'absolute -right-0.5 -top-0.5 min-w-[16px] h-4')}>{it.badge}</span>}
-    </a>
-  );
-  return (
-    <aside className={cx('flex shrink-0 flex-col border-r border-line bg-panel/60 transition-[width]', compact ? 'w-[60px] px-2' : 'w-[228px] px-3')}>
-      <a href="#/" className={cx('flex items-center gap-2.5 py-4', compact ? 'justify-center' : 'px-1.5')}>
-        <div className="grad-bg grid size-8 place-items-center rounded-xl shadow-lg shadow-fuchsia-900/30">
-          <Boxes className="size-[18px] text-white" />
-        </div>
-        {!compact && (
-          <div className="leading-tight">
-            <div className="font-semibold tracking-tight">Agent Factory</div>
-            <div className="text-[11px] text-ink-3">your AI team, local</div>
-          </div>
+  const link = (it: Item) => {
+    const on = sel === it.id;
+    return (
+      <a
+        key={it.id}
+        href={it.href}
+        title={it.label}
+        className={cx(
+          'group relative flex h-8 items-center gap-2.5 rounded-md px-2 transition-colors [&_svg]:size-[17px] [&_svg]:shrink-0',
+          on ? 'bg-white/[0.07] text-ink' : 'text-ink-3 hover:bg-white/[0.035] hover:text-ink-2',
+          compact && 'justify-center px-0',
+        )}
+      >
+        {on && <span className="absolute -left-3 top-1.5 bottom-1.5 w-[2px] rounded-r bg-accent" />}
+        <span className={cx(on && 'text-accent')}>{it.icon}</span>
+        {!compact && <span className="flex-1 truncate font-medium">{it.label}</span>}
+        {!!it.badge && (
+          <span className={cx('grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10.5px] font-semibold tabular-nums', it.tone, compact && 'absolute -right-1 -top-1 h-4 min-w-4')}>
+            {it.badge}
+          </span>
         )}
       </a>
-      <nav className="mt-2 flex flex-col gap-0.5">{items.map(link)}</nav>
-      <div className="mt-auto flex flex-col gap-0.5 pb-3">
+    );
+  };
+  return (
+    <aside className={cx('flex shrink-0 flex-col border-r border-line bg-panel/50 transition-[width]', compact ? 'w-[56px] px-2' : 'w-[216px] px-3')}>
+      <a href="#/" className={cx('flex h-14 items-center gap-2.5', compact ? 'justify-center' : 'px-1')}>
+        <span className="grid size-7 place-items-center rounded-md bg-accent text-on-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.3)]">
+          <Factory weight="fill" className="size-[17px]" />
+        </span>
+        {!compact && <span className="text-[14px] font-semibold tracking-[-0.01em]">Agent Factory</span>}
+      </a>
+      <nav className="mt-1 flex flex-col gap-4">
+        {groups.map((g) => (
+          <div key={g.title} className="flex flex-col gap-px">
+            {!compact && <div className="px-2 pb-1 text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink-3/70">{g.title}</div>}
+            {g.items.map(link)}
+          </div>
+        ))}
+      </nav>
+      <div className="mt-auto flex flex-col gap-px pb-3">
         {link({ id: 'settings', href: '#/settings', label: 'Settings', icon: <Cog /> })}
-        <div className={cx('flex items-center gap-2 px-2.5 pt-2 text-[11px] text-ink-3', compact && 'justify-center px-0')} title={connected ? 'Live connection to the local server' : 'Reconnecting…'}>
-          <span className={cx('size-1.5 rounded-full', connected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse')} />
-          {!compact && (connected ? 'Live · localhost' : 'Reconnecting…')}
+        <div className={cx('mt-2 flex items-center gap-2 border-t border-line px-2 pt-3 text-[11.5px] text-ink-3', compact && 'justify-center px-0')} title={connected ? 'Live connection to the local server' : 'Reconnecting…'}>
+          <span className="relative flex size-2">
+            {connected && <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/40" />}
+            <span className={cx('relative size-2 rounded-full', connected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse')} />
+          </span>
+          {!compact && (connected ? 'Running on this PC' : 'Reconnecting…')}
         </div>
       </div>
     </aside>
@@ -162,8 +186,8 @@ function Toasts() {
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[360px] flex-col gap-2">
       {toasts.map((t) => (
-        <div key={t.id} className="fade-up pointer-events-auto flex items-start gap-2.5 rounded-xl border border-line-2 bg-panel-2/95 px-3.5 py-3 shadow-2xl backdrop-blur">
-          {t.kind === 'ok' ? <CheckCircle2 className="mt-px size-4 shrink-0 text-emerald-400" /> : t.kind === 'err' ? <AlertTriangle className="mt-px size-4 shrink-0 text-rose-400" /> : <Info className="mt-px size-4 shrink-0 text-violet-300" />}
+        <div key={t.id} className="fade-up pointer-events-auto flex items-start gap-2.5 rounded-xl border border-line-2 bg-panel-2 px-3.5 py-3 shadow-pop">
+          {t.kind === 'ok' ? <CheckCircle className="mt-px size-4 shrink-0 text-emerald-400" /> : t.kind === 'err' ? <Warning className="mt-px size-4 shrink-0 text-rose-400" /> : <Info className="mt-px size-4 shrink-0 text-accent" />}
           <div className="min-w-0 break-words text-[13px] leading-snug">{t.text}</div>
         </div>
       ))}
