@@ -107,12 +107,25 @@ export const useStore = create<State>((set, get) => ({
 export const useLive = create<{ live: Record<string, { agent?: string; text: string }> }>(() => ({ live: {} }));
 
 let es: EventSource | null = null;
+async function resync() {
+  const [runs, approvals, outbox] = await Promise.all([api<Run[]>('/runs?limit=100'), api<Approval[]>('/approvals'), api<OutboxItem[]>('/outbox')]);
+  useStore.setState({ runs: Object.fromEntries(runs.map((r) => [r.id, r])), approvals, outbox });
+}
 let flowsTimer: ReturnType<typeof setTimeout> | null = null;
 function connectEvents() {
   es?.close();
   es = new EventSource('/api/events');
-  es.onopen = () => useStore.setState({ connected: true });
-  es.onerror = () => useStore.setState({ connected: false });
+  let dropped = false;
+  es.onopen = () => {
+    useStore.setState({ connected: true });
+    // Events sent while the connection was down (e.g. the server restarting) were missed, so catch up.
+    if (dropped) void resync();
+    dropped = false;
+  };
+  es.onerror = () => {
+    dropped = true;
+    useStore.setState({ connected: false });
+  };
   es.onmessage = (m) => {
     const e = JSON.parse(m.data) as ServerEvent;
     const set = useStore.setState;
