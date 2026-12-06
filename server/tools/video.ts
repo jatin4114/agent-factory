@@ -6,7 +6,8 @@ import { type Plugin, schema, str, num } from './types.ts';
 
 function run(cmd: string, args: string[], opts: { cwd?: string; signal?: AbortSignal } = {}): Promise<{ out: string; err: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd: opts.cwd, signal: opts.signal, windowsHide: true });
+    // PYTHONUTF8: Whisper prints the transcript, and Windows' default cp1252 pipe encoding crashes on Hindi and other scripts.
+    const child = spawn(cmd, args, { cwd: opts.cwd, signal: opts.signal, windowsHide: true, env: { ...process.env, PYTHONUTF8: '1' } });
     let out = '';
     let err = '';
     child.stdout.on('data', (d) => (out += d));
