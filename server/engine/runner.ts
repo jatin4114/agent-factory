@@ -497,7 +497,7 @@ async function execToolCall(rc: RunCtx, nodeId: string, label: string, cfg: Agen
       /* keep original args */
     }
   }
-  const ctx = makeToolContext({ runId: rc.run.id, flowName: rc.flow.name, agent: cfg.name, signal: rc.signal, log: (m) => addStep(rc, nodeId, { type: 'log', text: m }) });
+  const ctx = makeToolContext({ runId: rc.run.id, flowName: rc.flow.name, agent: cfg.name, signal: rc.signal, log: (m) => addStep(rc, nodeId, { type: 'log', text: m }), onUsage: (u) => addUsage(rc, nodeId, u) });
   return toText(await tool.run(args, ctx));
 }
 
@@ -830,7 +830,7 @@ async function execNode(rc: RunCtx, n: FlowNode, input: string, workers: FlowNod
         }
       }
       const t0 = Date.now();
-      const out = toText(await tool.run(args, makeToolContext({ runId: run.id, flowName: rc.flow.name, signal: rc.signal, log: (m) => addStep(rc, n.id, { type: 'log', text: m }) })));
+      const out = toText(await tool.run(args, makeToolContext({ runId: run.id, flowName: rc.flow.name, signal: rc.signal, log: (m) => addStep(rc, n.id, { type: 'log', text: m }), onUsage: (u) => addUsage(rc, n.id, u) })));
       addStep(rc, n.id, { type: 'tool', tool: tool.name, args, result: out, ms: Date.now() - t0 });
       return out;
     }

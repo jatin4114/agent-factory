@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getSettings, wsPath, wsRel } from '../store.ts';
-import { type Plugin, schema, str, num } from './types.ts';
+import { type Plugin, type ToolContext, schema, str, num } from './types.ts';
+import { completeWithUsage } from '../llm/index.ts';
 import type { TranscriptLanguage } from '../../shared/types.ts';
 
 function run(cmd: string, args: string[], opts: { cwd?: string; signal?: AbortSignal } = {}): Promise<{ out: string; err: string }> {
@@ -124,8 +125,8 @@ function verticalFilter(mode: string) {
   ];
 }
 
-// Whisper writes Hindi in Devanagari. Told the speech is English and shown a Roman-script example, it writes
-// Hinglish the way people type it ("aaj hum baat karenge"), which is what reel captions use.
+// Fallback for Hinglish when no model is reachable: told the speech is English and shown a Roman-script example,
+// Whisper writes Hinglish itself, though with sloppy spelling.
 const HINGLISH_PROMPT = 'Haan dosto, aaj hum baat karenge ki Bitcoin kya hai aur yeh kaise kaam karta hai. Toh chaliye shuru karte hain.';
 const LANGS: TranscriptLanguage[] = ['auto', 'hinglish', 'hi', 'en', 'translate'];
 
@@ -137,9 +138,64 @@ function langOpts(lang: TranscriptLanguage): { language?: string; prompt?: strin
   return {};
 }
 
-async function transcribe(file: string, ctx: { cred(k: string): string; signal?: AbortSignal }, language?: TranscriptLanguage) {
+/** The cheapest capable model on the provider the user already uses. */
+function cheapModel() {
   const s = getSettings();
-  const lo = langOpts(language ?? s.transcriptLanguage ?? 'auto');
+  const d = s.defaultModel;
+  const kind = s.providers.find((p) => p.id === d.provider)?.kind;
+  if (kind === 'claude-cli') return { provider: d.provider, model: 'haiku' };
+  if (kind === 'anthropic') return { provider: d.provider, model: 'claude-haiku-5-5' };
+  return d;
+}
+
+const ROMAN_SYSTEM = `You convert Hindi caption lines written in Devanagari into Hinglish: the same words in Roman letters, spelled the way Indians type on WhatsApp and in reel captions.
+Rules:
+- Transliterate, never translate. Keep every word, in the same order. Do not add, drop or fix content.
+- Common spellings: hai, hain, kya, kyun, nahi, bahut, aur, toh, matlab, paisa, log, dekha, samjhte, chahiye, zyada, kaise, waala.
+- English words said in Hindi go back to normal English spelling: टेक्निकल -> technical, गूगल -> Google, रीजन -> reason, बिटकॉइन -> Bitcoin.
+- Keep numbers, names and punctuation.
+- Reply with exactly the same numbered lines, one per input line, in the form "N| text". Nothing else.`;
+
+/** Rewrite Devanagari caption lines as natural Hinglish with a cheap model. Timings are untouched. */
+async function romanize(segs: Seg[], ctx: Pick<ToolContext, 'signal' | 'onUsage'>): Promise<Seg[]> {
+  const model = cheapModel();
+  const SIZE = 60;
+  const chunks: Seg[][] = [];
+  for (let i = 0; i < segs.length; i += SIZE) chunks.push(segs.slice(i, i + SIZE));
+  const out = await Promise.all(
+    chunks.map(async (chunk) => {
+      const input = chunk.map((x, i) => `${i + 1}| ${x.text}`).join('\n');
+      for (let attempt = 0; ; attempt++) {
+        const r = await completeWithUsage(ROMAN_SYSTEM, input, { model, temperature: 0, signal: ctx.signal });
+        ctx.onUsage?.(r.usage);
+        const lines = new Map<number, string>();
+        for (const m of r.text.matchAll(/^\s*(\d+)\s*\|\s?(.*)$/gm)) lines.set(Number(m[1]), m[2].trim());
+        if (chunk.every((_, i) => lines.get(i + 1))) return chunk.map((x, i) => ({ ...x, text: lines.get(i + 1)! }));
+        if (attempt >= 1) throw new Error('the model did not return every caption line');
+      }
+    }),
+  );
+  return out.flat();
+}
+
+async function transcribe(file: string, ctx: Pick<ToolContext, 'cred' | 'signal' | 'onUsage' | 'log'>, language?: TranscriptLanguage) {
+  const lang = language ?? getSettings().transcriptLanguage ?? 'auto';
+  if (lang !== 'hinglish') return whisperPass(file, ctx, langOpts(lang));
+  // Hinglish: Whisper is accurate in Devanagari, so transcribe in Hindi, then spell it out in Roman letters.
+  const hi = await whisperPass(file, ctx, langOpts('hi'));
+  try {
+    const segs = await romanize(hi.segs, ctx);
+    fs.writeFileSync(hi.srtFile, buildSrt(segs));
+    return { segs, srtFile: hi.srtFile };
+  } catch (e) {
+    if (ctx.signal?.aborted) throw e;
+    ctx.log(`Hinglish cleanup failed (${(e as Error).message}); letting Whisper write Hinglish directly`);
+    return whisperPass(file, ctx, langOpts('hinglish'));
+  }
+}
+
+async function whisperPass(file: string, ctx: Pick<ToolContext, 'cred' | 'signal'>, lo: ReturnType<typeof langOpts>) {
+  const s = getSettings();
   const base = file.replace(/\.[^.]+$/, '');
   const srtFile = base + '.srt';
   if (s.transcription === 'api') {

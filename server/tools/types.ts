@@ -1,4 +1,5 @@
 import type { PluginInfo } from '../../shared/types.ts';
+import type { ChatUsage } from '../llm/index.ts';
 
 export interface ToolContext {
   runId?: string;
@@ -7,6 +8,7 @@ export interface ToolContext {
   signal?: AbortSignal;
   cred(key: string): string;
   log(msg: string): void;
+  onUsage?(u: ChatUsage): void; // a tool that calls a model reports it here, so the run's cost includes it
 }
 
 export interface ToolImpl {
