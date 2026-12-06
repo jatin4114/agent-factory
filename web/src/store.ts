@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AgentDef, Approval, Flow, OutboxItem, PluginInfo, Run, ServerEvent, Settings, Template, ToolInfo } from '../../shared/types';
+import type { AgentDef, Approval, Flow, OutboxItem, PlanLimits, PluginInfo, Run, ServerEvent, Settings, Template, ToolInfo } from '../../shared/types';
 import { api } from './api';
 
 export interface Toast {
@@ -29,6 +29,7 @@ interface State {
   schedules: Record<string, string | null>;
   settings: Settings | null;
   toasts: Toast[];
+  planLimits: PlanLimits | null;
   init(): Promise<void>;
   loadFlows(): Promise<void>;
   loadMeta(): Promise<void>;
@@ -56,6 +57,7 @@ export const useStore = create<State>((set, get) => ({
   schedules: {},
   settings: null,
   toasts: [],
+  planLimits: null,
 
   async init() {
     const [flows, runs, approvals, outbox, agents, templates, settings] = await Promise.all([
@@ -68,6 +70,7 @@ export const useStore = create<State>((set, get) => ({
       api<Settings>('/settings'),
     ]);
     set({ flows, runs: Object.fromEntries(runs.map((r) => [r.id, r])), approvals, outbox, agents, templates, settings, ready: true });
+    void api<PlanLimits | null>('/claude/limits').then((planLimits) => set({ planLimits }));
     await get().loadMeta();
     connectEvents();
   },
@@ -100,6 +103,9 @@ export const useStore = create<State>((set, get) => ({
   },
 }));
 
+/** Text models are writing right now, keyed `${runId}:${nodeId}`. Kept apart so streaming only re-renders what shows it. */
+export const useLive = create<{ live: Record<string, { agent?: string; text: string }> }>(() => ({ live: {} }));
+
 let es: EventSource | null = null;
 let flowsTimer: ReturnType<typeof setTimeout> | null = null;
 function connectEvents() {
@@ -113,6 +119,23 @@ function connectEvents() {
     switch (e.type) {
       case 'run':
         set((s) => ({ runs: { ...s.runs, [e.run.id]: e.run } }));
+        if (e.run.status !== 'running' && e.run.status !== 'waiting') {
+          const prefix = `${e.run.id}:`;
+          const { live } = useLive.getState();
+          if (Object.keys(live).some((k) => k.startsWith(prefix))) useLive.setState({ live: Object.fromEntries(Object.entries(live).filter(([k]) => !k.startsWith(prefix))) });
+        }
+        break;
+      case 'delta':
+        useLive.setState((s) => {
+          const key = `${e.runId}:${e.nodeId}`;
+          const live = { ...s.live };
+          if (e.reset) delete live[key];
+          else live[key] = { agent: e.agent, text: (live[key]?.text ?? '') + e.text };
+          return { live };
+        });
+        break;
+      case 'plan-limits':
+        set({ planLimits: e.limits });
         break;
       case 'run-removed':
         set((s) => {

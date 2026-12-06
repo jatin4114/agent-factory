@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { AgentConfig, Flow, FlowEdge, FlowNode, Run, RunNodeState, Step } from '../../shared/types.ts';
 import { DEFAULT_AGENT } from '../../shared/types.ts';
 import { bus } from '../bus.ts';
-import { chat, complete, resolveModel, type ChatMessage, type ToolCall, type ToolSpec } from '../llm/index.ts';
+import { chat, completeWithUsage, resolveModel, type ChatMessage, type ChatUsage, type ToolCall, type ToolSpec } from '../llm/index.ts';
 import { ResumeFailed, runClaudeAgent } from '../claude/agent.ts';
 import { skillPlugin } from '../skills.ts';
 import { checkpoints, getSettings, PORT, runs, uid, WORKSPACE, wsPath, wsRel } from '../store.ts';
@@ -45,6 +45,65 @@ function addStep(rc: RunCtx, nodeId: string, step: Omit<Step, 'ts'>) {
   if (!st) return;
   st.steps.push({ ts: Date.now(), ...step, result: step.result && step.result.length > 4000 ? step.result.slice(0, 4000) + '…' : step.result });
   touch(rc.run);
+}
+
+// ---------- live text (streamed to the UI, not saved) ----------
+const liveBuf = new Map<string, { text: string; agent?: string; timer: NodeJS.Timeout }>();
+function liveDelta(rc: RunCtx, nodeId: string, agent: string | undefined, text: string, reset = false) {
+  const runId = rc.run.id;
+  const key = `${runId}:${nodeId}`;
+  const pending = liveBuf.get(key);
+  if (reset) {
+    if (pending) clearTimeout(pending.timer);
+    liveBuf.delete(key);
+    bus.emit({ type: 'delta', runId, nodeId, agent, text: '', reset: true });
+    return;
+  }
+  if (!text) return;
+  if (pending) {
+    pending.text += text;
+    return;
+  }
+  // Batch tokens into ~12 updates a second.
+  const b = { text, agent, timer: setTimeout(() => (liveBuf.delete(key), bus.emit({ type: 'delta', runId, nodeId, agent: b.agent, text: b.text })), 80) };
+  liveBuf.set(key, b);
+}
+
+// ---------- usage, cost and budget ----------
+const budgetStops = new Map<string, string>();
+const budgetCut = new Set<string>(); // runs where the budget actually kept work from happening
+const budgetBase = new Map<string, number>(); // spend when this attempt started, so a retry gets a fresh budget
+const estimates = new Map<string, number>(); // `${runId}:${nodeId}` -> spend so far of a Claude-plan agent still working
+const spent = (r: Run) => (r.usage.costUsd ?? 0) + (r.usage.planUsd ?? 0);
+const usd = (n: number) => `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
+/** Stop the run once it has used its budget. No new agent starts; one still writing gets `graceMs` to hand in its result. */
+function checkBudget(rc: RunCtx, graceMs = 0) {
+  const limit = rc.run.budgetUsd;
+  if (!limit || budgetStops.has(rc.run.id)) return;
+  let inFlight = 0;
+  for (const [k, v] of estimates) if (k.startsWith(`${rc.run.id}:`)) inFlight += v;
+  const used = spent(rc.run) - (budgetBase.get(rc.run.id) ?? 0) + inFlight;
+  if (used < limit) return;
+  budgetStops.set(rc.run.id, `Budget reached: this run used ${usd(used)} of its ${usd(limit)} limit, so it was stopped. Finished steps are kept — raise the budget and use "Retry from failure" to continue.`);
+  const ac = controllers.get(rc.run.id); // this attempt's controller, so a late timer can't stop a retry
+  if (graceMs) setTimeout(() => ac?.abort(), graceMs);
+  else ac?.abort();
+}
+function addUsage(rc: RunCtx, nodeId: string, u: Omit<ChatUsage, 'costUsd'> & { costUsd?: number | null; calls?: number }) {
+  const calls = u.calls ?? 1;
+  const node = rc.run.nodes[nodeId];
+  if (node) node.usage ??= { inputTokens: 0, outputTokens: 0, calls: 0 };
+  for (const t of node ? [rc.run.usage, node.usage!] : [rc.run.usage]) {
+    t.inputTokens += u.inputTokens;
+    t.outputTokens += u.outputTokens;
+    t.calls += calls;
+    if (u.cacheReadTokens) t.cacheReadTokens = (t.cacheReadTokens ?? 0) + u.cacheReadTokens;
+    if (u.costUsd === null) t.unpriced = (t.unpriced ?? 0) + calls;
+    else if (u.costUsd) t.costUsd = (t.costUsd ?? 0) + u.costUsd;
+    if (u.planUsd) t.planUsd = (t.planUsd ?? 0) + u.planUsd;
+  }
+  touch(rc.run);
+  checkBudget(rc);
 }
 
 // ---------- templating ----------
@@ -191,10 +250,17 @@ async function runAgent(rc: RunCtx, nodeId: string, label: string, cfg: AgentCon
     const final = step >= maxSteps;
     if (final && messages[messages.length - 1].content !== LIMIT) messages.push({ role: 'user', content: LIMIT });
     const t0 = Date.now();
-    const res = await chat({ model: cfg.model, system, messages, tools: final ? undefined : specs, temperature: cfg.temperature, signal: rc.signal, json: cfg.outputFormat === 'json' });
-    run.usage.calls++;
-    run.usage.inputTokens += res.usage.inputTokens;
-    run.usage.outputTokens += res.usage.outputTokens;
+    const res = await chat({
+      model: cfg.model,
+      system,
+      messages,
+      tools: final ? undefined : specs,
+      temperature: cfg.temperature,
+      signal: rc.signal,
+      json: cfg.outputFormat === 'json',
+      onDelta: (t) => liveDelta(rc, nodeId, cfg.name, t),
+    }).finally(() => liveDelta(rc, nodeId, cfg.name, '', true));
+    addUsage(rc, nodeId, res.usage);
     if (res.text || !res.toolCalls.length) addStep(rc, nodeId, { type: 'llm', agent: cfg.name, text: res.text || '(empty reply)', ms: Date.now() - t0 });
     if (!res.toolCalls.length || final) return res.text;
 
@@ -275,6 +341,7 @@ async function runAgentWithClaude(
     }
   };
 
+  const estKey = `${run.id}:${nodeId}`;
   const opts = {
     model,
     system,
@@ -290,15 +357,27 @@ async function runAgentWithClaude(
     port: PORT,
     callTool,
     onStep: (s: Omit<Step, 'ts'>) => addStep(rc, nodeId, { ...s, agent: cfg.name }),
-    onUsage: (i: number, o: number, turns: number) => {
-      run.usage.inputTokens += i;
-      run.usage.outputTokens += o;
-      run.usage.calls += turns;
-      touch(run);
+    onDelta: (t: string, reset: boolean) => liveDelta(rc, nodeId, cfg.name, t, reset),
+    onEstimate: (usd: number, final: boolean) => {
+      estimates.set(estKey, usd);
+      // Over budget: an agent whose last turn was its answer may finish handing it in (fallback 60 s);
+      // one that wants to call more tools is stopped now.
+      checkBudget(rc, final ? 60_000 : 0);
+      if (!final && budgetStops.has(run.id)) controllers.get(run.id)?.abort();
+    },
+    onUsage: (u: { inputTokens: number; outputTokens: number; cacheReadTokens: number; planUsd: number; turns: number }) => {
+      estimates.delete(estKey);
+      addUsage(rc, nodeId, { ...u, costUsd: 0, calls: u.turns }); // on the Claude plan: no money spent
     },
   };
   try {
-    return await runClaudeAgent(opts);
+    return await runClaudeAgent(opts).finally(() => {
+      liveDelta(rc, nodeId, cfg.name, '', true);
+      // Stopped before Claude Code reported its usage (cancel, budget, crash): keep what was estimated.
+      const est = estimates.get(estKey);
+      estimates.delete(estKey);
+      if (est) addUsage(rc, nodeId, { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costUsd: 0, planUsd: est, calls: 0 });
+    });
   } catch (e) {
     if (!(e instanceof ResumeFailed)) throw e;
     addStep(rc, nodeId, { type: 'log', text: 'The earlier Claude Code session was not found; starting this agent again' });
@@ -432,12 +511,27 @@ type FlowLike = Pick<Flow, 'name' | 'nodes' | 'edges'>;
 function launch(run: Run, flow: FlowLike, interrupted = new Set<string>()) {
   const ac = new AbortController();
   controllers.set(run.id, ac);
+  budgetBase.set(run.id, spent(run));
   execute(run, flow, ac.signal, interrupted)
     .catch((e) => {
       run.status = 'failed';
       run.error = (e as Error).message;
     })
     .finally(() => {
+      const stop = budgetStops.get(run.id);
+      // Only call it a failure when the budget cut work short; a run that finished just over budget stays done.
+      if (stop && (budgetCut.has(run.id) || Object.values(run.nodes).some((st) => st.status === 'failed' || !TERMINAL.has(st.status)))) {
+        run.status = 'failed';
+        run.error = stop;
+        for (const st of Object.values(run.nodes))
+          if (!TERMINAL.has(st.status)) {
+            st.status = st.status === 'pending' ? 'skipped' : 'failed';
+            if (st.status === 'failed') st.error = 'Stopped: budget reached';
+          }
+      }
+      budgetStops.delete(run.id);
+      budgetCut.delete(run.id);
+      budgetBase.delete(run.id);
       controllers.delete(run.id);
       run.endedAt = Date.now();
       touch(run, true);
@@ -461,6 +555,7 @@ export function startRun(flow: Flow, input: string, trigger: Run['trigger'], dry
     nodes: Object.fromEntries(nodes.map((n) => [n.id, { status: 'pending', steps: [] } as RunNodeState])),
     snapshot: { nodes: flow.nodes, edges: flow.edges },
     usage: { inputTokens: 0, outputTokens: 0, calls: 0 },
+    budgetUsd: flow.budgetUsd && flow.budgetUsd > 0 ? flow.budgetUsd : undefined,
   };
   touch(run, true);
   launch(run, flow);
@@ -554,6 +649,11 @@ async function execute(run: Run, flow: FlowLike, signal: AbortSignal, interrupte
     if (signal.aborted) break;
     let progressed = false;
     for (const n of nodes) {
+      if (budgetStops.has(run.id)) {
+        // Budget used up: start nothing new.
+        if (nodes.some((x) => !workerIds.has(x.id) && st(x.id).status === 'pending')) budgetCut.add(run.id);
+        break;
+      }
       if (workerIds.has(n.id) || st(n.id).status !== 'pending' || runningSet.has(n.id)) continue;
       const inc = incoming.get(n.id) ?? [];
       if (inc.some((e) => !TERMINAL.has(st(e.source).status))) continue;
@@ -591,6 +691,7 @@ async function execute(run: Run, flow: FlowLike, signal: AbortSignal, interrupte
           })
           .finally(() => {
             s.endedAt = Date.now();
+            liveDelta(rc, n.id, undefined, '', true);
             runningSet.delete(n.id);
             touch(run);
           }),
@@ -642,14 +743,14 @@ async function execNode(rc: RunCtx, n: FlowNode, input: string, workers: FlowNod
         chosen = routes.find((r) => r.match.split(',').map((k) => k.trim().toLowerCase()).filter(Boolean).some((k) => low.includes(k))) ?? chosen;
       } else {
         const menu = routes.map((r, i) => `${i + 1}. ${r.label}${r.match ? ` — ${r.match}` : ''}`).join('\n');
-        const reply = await complete(
+        const res = await completeWithUsage(
           'You are a router. Read the input and choose the single best route. Reply with only the route number.',
           `Routes:\n${menu}\n\nInput:\n${input.slice(0, 8000)}`,
           { model: d.routerModel, temperature: 0, signal: rc.signal },
         );
-        const idx = parseInt(reply.match(/\d+/)?.[0] ?? '', 10) - 1;
+        addUsage(rc, n.id, res.usage);
+        const idx = parseInt(res.text.match(/\d+/)?.[0] ?? '', 10) - 1;
         if (routes[idx]) chosen = routes[idx];
-        run.usage.calls++;
       }
       run.nodes[n.id].route = `route-${chosen.id}`;
       addStep(rc, n.id, { type: 'log', text: `Routed to "${chosen.label}"` });

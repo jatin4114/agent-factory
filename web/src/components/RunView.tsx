@@ -1,8 +1,8 @@
 import { ArrowRight, Robot, CaretDown, CaretRight, HandPalm, Info, Wrench, XCircle } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
-import type { Run, RunNodeState, Step } from '../../../shared/types';
-import { api, duration, timeAgo } from '../api';
-import { useStore } from '../store';
+import type { Run, RunNodeState, Step, Usage } from '../../../shared/types';
+import { api, duration, kTokens, money, timeAgo } from '../api';
+import { useLive, useStore } from '../store';
 import { Badge, Button, CopyButton, STATUS_TONE, StatusDot, cx } from '../ui';
 import { Markdown } from './Markdown';
 
@@ -95,13 +95,71 @@ function StepRow({ s }: { s: Step }) {
   );
 }
 
-export function NodeRunDetail({ st }: { st: RunNodeState }) {
+/** Tokens and what they cost. Money spent on API keys and Claude-plan usage (valued at API prices) are shown apart. */
+export function UsageText({ u, className }: { u?: Usage; className?: string }) {
+  if (!u || !u.calls) return null;
+  const parts = [`${u.calls} model call${u.calls === 1 ? '' : 's'}`, `${kTokens(u.inputTokens + u.outputTokens)} tokens`];
+  if (u.costUsd) parts.push(`${money(u.costUsd)} spent`);
+  if (u.planUsd) parts.push(`≈${money(u.planUsd)} of plan`);
+  if (!u.costUsd && !u.planUsd && !u.unpriced) parts.push('free');
+  if (u.unpriced) parts.push(`${u.unpriced} unpriced`);
+  return (
+    <span
+      className={className}
+      title={[
+        `Input ${u.inputTokens.toLocaleString()}${u.cacheReadTokens ? ` (${u.cacheReadTokens.toLocaleString()} from cache)` : ''} · output ${u.outputTokens.toLocaleString()} tokens`,
+        u.planUsd ? `"Of plan" is what this Claude-plan usage would cost at API prices. It is not charged; it counts toward your plan's limits.` : '',
+        u.unpriced ? 'Some calls used a model with no known price: add it under Settings → prices.' : '',
+      ]
+        .filter(Boolean)
+        .join('\n')}
+    >
+      {parts.join(' · ')}
+    </span>
+  );
+}
+
+/** What the model is writing right now, streamed token by token. */
+export function LiveText({ runId, nodeId, label }: { runId: string; nodeId: string; label?: string }) {
+  const live = useLive((s) => s.live[`${runId}:${nodeId}`]);
+  if (!live?.text) return null;
+  return (
+    <div className="rounded-lg border border-accent/25 bg-accent/[0.04]">
+      <div className="flex items-center gap-1.5 border-b border-accent/15 px-3 py-1.5 text-[11.5px] font-medium text-accent-2">
+        <span className="size-1.5 animate-pulse rounded-full bg-accent" />
+        {label ?? live.agent ?? 'Model'} is writing…
+      </div>
+      <div className="max-h-[320px] overflow-auto p-3">
+        <Markdown text={live.text} className="text-[12.5px]" />
+      </div>
+    </div>
+  );
+}
+
+/** Every agent in a run that is writing right now. */
+export function LiveFeed({ run, labels, empty }: { run: Run; labels: Record<string, string>; empty?: ReactNode }) {
+  const prefix = `${run.id}:`;
+  const keys = useLive((s) => Object.keys(s.live).filter((k) => k.startsWith(prefix)).join('|'));
+  if (!keys) return <>{empty ?? null}</>;
+  return (
+    <div className="space-y-2">
+      {keys.split('|').map((k) => {
+        const nodeId = k.slice(prefix.length);
+        return <LiveText key={k} runId={run.id} nodeId={nodeId} label={labels[nodeId]} />;
+      })}
+    </div>
+  );
+}
+
+export function NodeRunDetail({ st, runId, nodeId }: { st: RunNodeState; runId?: string; nodeId?: string }) {
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-[12px]">
+      <div className="flex flex-wrap items-center gap-2 text-[12px]">
         <Badge tone={STATUS_TONE[st.status]}>{st.status}</Badge>
         {st.startedAt && <span className="text-ink-3">{duration(st.startedAt, st.endedAt)}</span>}
+        <UsageText u={st.usage} className="text-ink-3" />
       </div>
+      {runId && nodeId && <LiveText runId={runId} nodeId={nodeId} />}
       {st.error && <div className="rounded-lg bg-rose-500/10 p-2.5 text-[12px] text-rose-300 whitespace-pre-wrap">{st.error}</div>}
       {st.input !== undefined && (
         <Collapsible title="Input">
@@ -140,8 +198,14 @@ export function RunHeader({ run }: { run: Run }) {
       {!!run.resumes && <Badge tone="violet">resumed{run.resumes > 1 ? ` ×${run.resumes}` : ''}</Badge>}
       <span className="text-[12px] text-ink-3">
         {timeAgo(run.startedAt)} · {duration(run.startedAt, run.endedAt)} · {run.trigger}
-        {run.usage.calls > 0 && ` · ${run.usage.calls} model calls · ${((run.usage.inputTokens + run.usage.outputTokens) / 1000).toFixed(1)}k tokens`}
+        {run.usage.calls > 0 && ' · '}
+        <UsageText u={run.usage} />
       </span>
+      {!!run.budgetUsd && (
+        <Badge tone={(run.usage.costUsd ?? 0) + (run.usage.planUsd ?? 0) >= run.budgetUsd ? 'red' : 'gray'}>
+          budget {money(run.budgetUsd)}
+        </Badge>
+      )}
       {active && (
         <Button
           size="sm"

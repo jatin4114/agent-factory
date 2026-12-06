@@ -75,7 +75,7 @@ export function Inspector({
       )}
       <div className="flex-1 overflow-y-auto px-4 py-4">
         {tab === 'run' && st ? (
-          <NodeRunDetail st={st} />
+          <NodeRunDetail st={st} runId={run?.id} nodeId={node.id} />
         ) : (
           <div className="space-y-4">
             {node.type !== 'agent' && node.type !== 'supervisor' && (

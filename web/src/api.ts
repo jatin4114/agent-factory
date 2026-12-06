@@ -38,3 +38,11 @@ export function bytes(n: number) {
   if (n < 1073741824) return `${(n / 1048576).toFixed(1)} MB`;
   return `${(n / 1073741824).toFixed(2)} GB`;
 }
+
+/** Dollar amounts: tiny values stay readable. */
+export function money(n?: number) {
+  if (!n) return '$0';
+  if (n < 0.01) return '<$0.01';
+  return n < 10 ? `$${n.toFixed(2)}` : `$${n.toFixed(1)}`;
+}
+export const kTokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));

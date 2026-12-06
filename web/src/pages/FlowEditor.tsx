@@ -14,7 +14,7 @@ import {
   type Edge,
   type IsValidConnection,
 } from '@xyflow/react';
-import { ArrowLeft, Check, CaretDown, CaretUp, Flask, ClockCounterClockwise, SquaresFour, CircleNotch, Play, ArrowUUpRight, Sparkle, ArrowUUpLeft, MagicWand } from '@phosphor-icons/react';
+import { ArrowLeft, Check, CaretDown, CaretUp, Coins, Flask, ClockCounterClockwise, SquaresFour, CircleNotch, Play, ArrowUUpRight, Sparkle, ArrowUUpLeft, MagicWand } from '@phosphor-icons/react';
 import { Glyph, GlyphPicker } from '../components/Glyph';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { Flow, FlowEdge, FlowNode, NodeData, Run } from '../../../shared/types';
@@ -25,7 +25,7 @@ import { ApprovalCard } from '../components/ApprovalCard';
 import { Inspector } from '../components/Inspector';
 import { EditorCtx, NODE_META, nodeTypes, type FNode } from '../components/nodes';
 import { Palette, type PaletteItem } from '../components/Palette';
-import { RunHeader, RunOutput } from '../components/RunView';
+import { LiveFeed, RunHeader, RunOutput } from '../components/RunView';
 import { go } from '../router';
 import { useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
@@ -349,6 +349,24 @@ function Editor({ id }: { id: string }) {
               onBlur={() => saveMeta({ description: flow.description })}
             />
           </div>
+          <label
+            className="ml-2 flex shrink-0 items-center gap-1 rounded-md border border-line px-1.5 py-1 text-[11.5px] text-ink-3 focus-within:border-line-2"
+            title="Stop a run once it has used this much. Money spent on API keys and Claude-plan usage (valued at API prices) both count. Leave empty for no limit."
+          >
+            <Coins className="size-3.5" />
+            Budget $
+            <input
+              type="number"
+              min="0"
+              step="0.05"
+              className="w-12 bg-transparent text-ink [appearance:textfield] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
+              placeholder="none"
+              value={flow.budgetUsd || ''}
+              onChange={(e) => setFlow({ ...flow, budgetUsd: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })}
+              onBlur={() => saveMeta({ budgetUsd: flow.budgetUsd ?? 0 })}
+            />
+            / run
+          </label>
           <div className="ml-2 flex items-center gap-1 text-[11.5px] text-ink-3">
             {saveState === 'saved' ? (
               <>
@@ -459,7 +477,15 @@ function Editor({ id }: { id: string }) {
                         })}
                     </div>
                     <div className="overflow-y-auto">
-                      {run.output || run.error ? <RunOutput run={run} /> : <div className="grid h-full place-items-center text-ink-3">{run.status === 'waiting' ? 'Waiting for your approval ←' : 'Working… click a node to watch it live.'}</div>}
+                      {run.output || run.error ? (
+                        <RunOutput run={run} />
+                      ) : (
+                        <LiveFeed
+                          run={run}
+                          labels={Object.fromEntries(nodes.map((n) => [n.id, n.data.label]))}
+                          empty={<div className="grid h-full place-items-center text-ink-3">{run.status === 'waiting' ? 'Waiting for your approval ←' : 'Working… replies appear here as they are written.'}</div>}
+                        />
+                      )}
                     </div>
                   </div>
                 )}

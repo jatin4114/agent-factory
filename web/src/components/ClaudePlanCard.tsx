@@ -1,6 +1,7 @@
 import { CheckCircle, CircleNotch, Sparkle, XCircle } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
-import { api } from '../api';
+import type { PlanLimits } from '../../../shared/types';
+import { api, timeAgo } from '../api';
 import { useStore } from '../store';
 import { Button, Card, Select, cx } from '../ui';
 
@@ -80,6 +81,7 @@ export function ClaudePlanCard({ compact }: { compact?: boolean }) {
               </span>
             )}
           </div>
+          {active && <PlanMeters />}
           {error && <div className="mt-2 rounded-lg bg-rose-500/10 p-2.5 text-[12px] text-rose-300">{error}</div>}
         </div>
         <div className="flex items-center gap-2">
@@ -95,5 +97,41 @@ export function ClaudePlanCard({ compact }: { compact?: boolean }) {
         </div>
       </div>
     </Card>
+  );
+}
+
+const WINDOW_NAMES: Record<string, string> = { five_hour: '5-hour window', seven_day: 'This week', seven_day_opus: 'This week (Opus)', seven_day_sonnet: 'This week (Sonnet)' };
+
+function resetText(ts?: number) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  const soon = d.getTime() - Date.now() < 86400000;
+  return `resets ${soon ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { weekday: 'short', hour: 'numeric' })}`;
+}
+
+/** How much of the Claude plan's usage windows is used, as last reported by Claude Code. */
+export function PlanMeters({ className }: { className?: string }) {
+  const limits = useStore((s) => s.planLimits) as PlanLimits | null;
+  if (!limits?.windows.length) return null;
+  return (
+    <div className={cx('mt-3 grid max-w-[460px] gap-2', className)}>
+      {limits.windows.map((w) => {
+        const pct = Math.round(Math.min(1, w.utilization) * 100);
+        return (
+          <div key={w.id} className="text-[11.5px]">
+            <div className="mb-1 flex justify-between text-ink-3">
+              <span>
+                {WINDOW_NAMES[w.id] ?? w.id.replace(/_/g, ' ')} · <span className="text-ink-2 tabular-nums">{pct}% used</span>
+              </span>
+              <span>{resetText(w.resetsAt)}</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+              <div className={cx('h-full rounded-full', pct >= 95 ? 'bg-rose-400' : pct >= 80 ? 'bg-amber-300' : 'bg-emerald-400')} style={{ width: `${Math.max(2, pct)}%` }} />
+            </div>
+          </div>
+        );
+      })}
+      <div className="text-[11px] text-ink-3">Plan usage as of {timeAgo(limits.at)}; it updates whenever an agent runs.</div>
+    </div>
   );
 }

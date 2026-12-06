@@ -117,6 +117,7 @@ export interface Flow {
   createdAt: number;
   updatedAt: number;
   template?: string;
+  budgetUsd?: number; // stop a run once it has used this much (API prices; Claude-plan usage counted at its API value)
 }
 
 export type NodeStatus = 'pending' | 'running' | 'waiting' | 'done' | 'skipped' | 'failed' | 'rejected';
@@ -141,6 +142,25 @@ export interface RunNodeState {
   startedAt?: number;
   endedAt?: number;
   steps: Step[];
+  usage?: Usage;
+}
+
+/** Token use and what it cost. costUsd is money spent on API keys; planUsd is what Claude-plan usage would cost at API prices. */
+export interface Usage {
+  inputTokens: number; // includes cached input
+  outputTokens: number;
+  calls: number;
+  cacheReadTokens?: number;
+  costUsd?: number;
+  planUsd?: number;
+  unpriced?: number; // model calls on a paid provider with no known price
+}
+
+/** Claude plan usage windows, from Claude Code's rate-limit events. utilization is 0..1. */
+export interface PlanLimits {
+  at: number;
+  status: string;
+  windows: { id: string; utilization: number; resetsAt?: number; status?: string }[];
 }
 
 export type RunStatus = 'running' | 'waiting' | 'done' | 'failed' | 'cancelled';
@@ -160,7 +180,8 @@ export interface Run {
   output?: string;
   error?: string;
   snapshot: { nodes: FlowNode[]; edges: FlowEdge[] };
-  usage: { inputTokens: number; outputTokens: number; calls: number };
+  usage: Usage;
+  budgetUsd?: number;
   resumes?: number; // times this run was resumed after a restart or retried
 }
 
@@ -241,6 +262,7 @@ export interface Settings {
   transcription: 'local-whisper' | 'api';
   whisperModel: string;
   setupDone: boolean;
+  prices?: Record<string, { in: number; out: number }>; // USD per 1M tokens, by model name; overrides the built-in table
 }
 
 export interface OutboxItem {
@@ -280,6 +302,8 @@ export type ServerEvent =
   | { type: 'outbox'; item: OutboxItem }
   | { type: 'outbox-removed'; id: string }
   | { type: 'flows' }
+  | { type: 'delta'; runId: string; nodeId: string; agent?: string; text: string; reset?: boolean } // live model text, not saved
+  | { type: 'plan-limits'; limits: PlanLimits }
   | { type: 'hello'; at: number };
 
 export const DEFAULT_AGENT: AgentConfig = {

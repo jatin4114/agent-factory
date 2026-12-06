@@ -62,5 +62,9 @@ Node types: `trigger` (manual / cron schedule), `agent`, `supervisor`, `router`,
 - M1 ✅ (2026-12-02): everything above runs locally with one command; 7 templates; Architect; undo/redo, copy/paste, duplicate, tidy layout; live run panel; dry runs. Verified in the browser end to end against a mock model (tool approval → node approval → lead delegating to 2 workers → saved output) and the video tools against ffmpeg. Not yet tested against a real LLM key or real social accounts.
 - Resumable runs ✅ (2026-12-02): per-step agent checkpoints, approvals re-attach by key, startup resume, retry from failure, re-approval before repeating an interrupted side-effect tool.
 - Claude plan ✅ (2026-12-02): default engine is Claude Code on the user's Pro/Max subscription; factory tools exposed per agent over a local MCP bridge; auto-detects the CLI; session resume; tested end to end on the real plan.
-- M2: Windows startup task, streaming tokens, per-run cost tracking, for-each node, run diffing, Windows startup task.
+- M2:
+  - Done (2026-12-06): live streaming of replies (Claude plan, Anthropic API, OpenAI-compatible); per-run and per-agent
+    cost tracking (real API spend vs. Claude-plan usage valued at API prices, editable prices in settings);
+    per-team budget that stops the run; Claude plan 5-hour and weekly meters; monthly spend on Home; cost column in Runs.
+  - Still to do: for-each node, run diffing, Windows startup task.
 - M3: media uploads for X/Threads, analytics pull-back (likes/views) feeding a "what worked" memory.

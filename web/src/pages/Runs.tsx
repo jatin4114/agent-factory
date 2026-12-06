@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowSquareOut, Flask, ClockCounterClockwise, Trash } from '
 import { Glyph, GlyphTile } from '../components/Glyph';
 import { useEffect, useState } from 'react';
 import type { Run } from '../../../shared/types';
-import { api, duration, timeAgo } from '../api';
+import { api, duration, money, timeAgo } from '../api';
 import { NodeRunDetail, RunHeader, RunOutput } from '../components/RunView';
 import { go } from '../router';
 import { useStore } from '../store';
@@ -49,6 +49,12 @@ function RunList() {
                   {r.trigger === 'watch' && <Badge tone="green">new file</Badge>}
                 </div>
                 <div className="truncate text-[12px] text-ink-3">{r.input || '(no input)'}</div>
+              </div>
+              <div
+                className="hidden w-20 text-right text-[12px] tabular-nums text-ink-3 md:block"
+                title={r.usage.planUsd ? `Spent ${money(r.usage.costUsd)} · Claude-plan usage worth ≈${money(r.usage.planUsd)} at API prices (not charged)` : `Spent ${money(r.usage.costUsd)}`}
+              >
+                {r.usage.calls ? (r.usage.costUsd ? money(r.usage.costUsd) : r.usage.planUsd ? `≈${money(r.usage.planUsd)}` : '$0') : ''}
               </div>
               <div className="hidden w-24 text-right text-[12px] text-ink-3 md:block">{duration(r.startedAt, r.endedAt)}</div>
               <Badge tone={STATUS_TONE[r.status]}>
@@ -129,7 +135,7 @@ function RunDetail({ id }: { id: string }) {
               <span className="font-semibold">{selNode.data.label}</span>
               <span className="text-[12px] text-ink-3">{selNode.data.agent?.role ?? selNode.type}</span>
             </div>
-            <NodeRunDetail st={r.nodes[selNode.id]} />
+            <NodeRunDetail st={r.nodes[selNode.id]} runId={r.id} nodeId={selNode.id} />
           </Card>
         )}
       </div>

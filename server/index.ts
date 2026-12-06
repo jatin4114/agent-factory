@@ -10,6 +10,7 @@ import { complete, listModels } from './llm/index.ts';
 import { isValidCron, nextRuns, syncSchedules } from './scheduler.ts';
 import { agents, approvals, customTools, flows, flushAll, getSettings, outbox, PORT, ROOT, runs, saveSettings, uid, WORKSPACE, wsPath, wsRel } from './store.ts';
 import { mountBridge } from './claude/bridge.ts';
+import { onPlanLimits, planLimits } from './claude/agent.ts';
 import { claudeCandidates, claudeVersion, findClaude } from './claude/cli.ts';
 import { installSkills, listSkills } from './skills.ts';
 import { templates } from './templates.ts';
@@ -25,11 +26,35 @@ const now = () => Date.now();
 const p = (req: Request, k: string) => String(req.params[k]);
 
 mountBridge(app);
+onPlanLimits((limits) => bus.emit({ type: 'plan-limits', limits }));
 
 // ---------- Claude plan ----------
 app.get('/api/claude/status', (_q, res) => {
   const bin = findClaude();
   res.json({ path: bin, version: bin ? claudeVersion(bin) : '', candidates: claudeCandidates() });
+});
+app.get('/api/claude/limits', (_q, res) => res.json(planLimits()));
+
+// ---------- spend ----------
+app.get('/api/usage/summary', (_q, res) => {
+  const day = new Date();
+  day.setHours(0, 0, 0, 0);
+  const month = new Date(day.getFullYear(), day.getMonth(), 1).getTime();
+  const empty = () => ({ costUsd: 0, planUsd: 0, inputTokens: 0, outputTokens: 0, runs: 0, unpriced: 0 });
+  const out = { today: empty(), month: empty(), all: empty() };
+  for (const r of runs.all()) {
+    for (const [k, since] of [['today', day.getTime()], ['month', month], ['all', 0]] as const) {
+      if (r.startedAt < since) continue;
+      const t = out[k];
+      t.costUsd += r.usage.costUsd ?? 0;
+      t.planUsd += r.usage.planUsd ?? 0;
+      t.inputTokens += r.usage.inputTokens;
+      t.outputTokens += r.usage.outputTokens;
+      t.unpriced += r.usage.unpriced ?? 0;
+      t.runs++;
+    }
+  }
+  res.json(out);
 });
 app.post(
   '/api/claude/setup',
@@ -89,7 +114,7 @@ app.get('/api/flows/:id', (req, res) => {
 });
 app.post('/api/flows', (req, res) => {
   const body = req.body as Partial<Flow>;
-  const f: Flow = { id: uid('flow_'), name: body.name || 'Untitled team', description: body.description ?? '', emoji: body.emoji || 'Sparkle', nodes: body.nodes ?? [], edges: body.edges ?? [], createdAt: now(), updatedAt: now(), template: body.template };
+  const f: Flow = { id: uid('flow_'), name: body.name || 'Untitled team', description: body.description ?? '', emoji: body.emoji || 'Sparkle', nodes: body.nodes ?? [], edges: body.edges ?? [], createdAt: now(), updatedAt: now(), template: body.template, budgetUsd: body.budgetUsd };
   if (!f.nodes.length) f.nodes.push({ id: 'trigger', type: 'trigger', position: { x: 0, y: 120 }, data: { label: 'Start', mode: 'manual', defaultInput: '' } });
   flows.put(f);
   syncSchedules();

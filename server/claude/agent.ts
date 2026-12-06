@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Step } from '../../shared/types.ts';
+import type { PlanLimits, Step } from '../../shared/types.ts';
 import type { ToolSpec } from '../llm/index.ts';
 import { DATA_DIR, WORKSPACE } from '../store.ts';
 import { openBridge } from './bridge.ts';
 import { friendlyClaudeError, spawnClaude } from './cli.ts';
+import { apiValue } from '../llm/pricing.ts';
 
 export class ResumeFailed extends Error {}
 
@@ -23,7 +24,38 @@ export interface ClaudeAgentOpts {
   port: number;
   callTool(name: string, args: Record<string, unknown>): Promise<string>;
   onStep(step: Omit<Step, 'ts'>): void;
-  onUsage(inputTokens: number, outputTokens: number, turns: number): void;
+  onDelta?(text: string, reset: boolean): void; // live text while the model writes; reset when a message is complete
+  onEstimate?(usd: number, final: boolean): void; // API value used so far, after every model turn; final when the turn ended without asking for tools
+  onUsage(u: { inputTokens: number; outputTokens: number; cacheReadTokens: number; planUsd: number; turns: number }): void;
+}
+
+/** Latest Claude plan usage windows seen in any Claude Code run. */
+const limitsFile = () => path.join(DATA_DIR, 'plan-limits.json');
+let lastLimits: PlanLimits | null = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(limitsFile(), 'utf8')) as PlanLimits;
+  } catch {
+    return null;
+  }
+})();
+const limitListeners = new Set<(l: PlanLimits) => void>();
+export const planLimits = () => lastLimits;
+export function onPlanLimits(fn: (l: PlanLimits) => void) {
+  limitListeners.add(fn);
+  return () => limitListeners.delete(fn);
+}
+export function notePlanLimits(info: Record<string, unknown> | undefined) {
+  if (!info) return;
+  const wins = (info.unifiedWindows ?? {}) as Record<string, { utilization?: number; resetsAt?: number; status?: string }>;
+  const windows = Object.entries(wins).map(([id, w]) => ({ id, utilization: Number(w.utilization ?? 0), resetsAt: w.resetsAt, status: w.status }));
+  if (!windows.length && typeof info.rateLimitType === 'string') windows.push({ id: info.rateLimitType, utilization: Number(info.utilization ?? 0), resetsAt: info.resetsAt as number | undefined, status: info.status as string | undefined });
+  lastLimits = { at: Date.now(), status: String(info.status ?? 'allowed'), windows };
+  try {
+    fs.writeFileSync(limitsFile(), JSON.stringify(lastLimits));
+  } catch {
+    /* not critical */
+  }
+  for (const fn of limitListeners) fn(lastLimits);
 }
 
 const CONTINUE = 'The app restarted while you were working. Continue the same task from where you left off (do not redo finished actions), then give the final result.';
@@ -41,6 +73,7 @@ export async function runClaudeAgent(o: ClaudeAgentOpts): Promise<string> {
     '-p',
     '--output-format', 'stream-json',
     '--verbose',
+    ...(o.onDelta ? ['--include-partial-messages'] : []),
     '--model', o.model,
     '--system-prompt', o.system,
     '--tools', o.builtins.join(','),
@@ -62,6 +95,8 @@ export async function runClaudeAgent(o: ClaudeAgentOpts): Promise<string> {
       let err = '';
       let final: { result?: string; is_error?: boolean; subtype?: string } | null = null;
       const toolNames = new Map<string, string>();
+      let estimate = 0;
+      let msg: { model: string; usage: Record<string, number>; stop?: string } | null = null;
       child.stdout.on('data', (d: Buffer) => {
         buf += d.toString('utf8');
         let i: number;
@@ -75,8 +110,24 @@ export async function runClaudeAgent(o: ClaudeAgentOpts): Promise<string> {
           } catch {
             continue;
           }
-          if (ev.type === 'assistant') {
+          if (ev.type === 'stream_event') {
+            const se = ev.event as { type?: string; delta?: { type?: string; text?: string; stop_reason?: string }; message?: { model?: string; usage?: Record<string, number> }; usage?: Record<string, number> };
+            if (se?.type === 'content_block_delta' && se.delta?.type === 'text_delta' && se.delta.text) o.onDelta?.(se.delta.text, false);
+            else if (se?.type === 'message_start') msg = { model: String(se.message?.model ?? o.model), usage: { ...(se.message?.usage ?? {}) } };
+            else if (se?.type === 'message_delta' && msg) {
+              if (se.usage) msg.usage = { ...msg.usage, ...se.usage };
+              if (se.delta?.stop_reason) msg.stop = se.delta.stop_reason;
+            }
+            else if (se?.type === 'message_stop' && msg) {
+              estimate += apiValue(msg.model, msg.usage) ?? 0;
+              const final = msg.stop !== 'tool_use';
+              msg = null;
+              o.onEstimate?.(estimate, final);
+            }
+          } else if (ev.type === 'rate_limit_event') notePlanLimits(ev.rate_limit_info as Record<string, unknown>);
+          else if (ev.type === 'assistant') {
             const content = ((ev.message as { content?: unknown[] })?.content ?? []) as Record<string, unknown>[];
+            if (content.some((b) => b.type === 'text')) o.onDelta?.('', true);
             for (const b of content) {
               if (b.type === 'text' && String(b.text).trim()) o.onStep({ type: 'llm', text: String(b.text) });
               // Factory tools are logged by the factory itself; log Claude Code's own built-ins here.
@@ -88,7 +139,13 @@ export async function runClaudeAgent(o: ClaudeAgentOpts): Promise<string> {
           } else if (ev.type === 'result') {
             final = ev as typeof final;
             const u = (ev.usage ?? {}) as Record<string, number>;
-            o.onUsage((u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), u.output_tokens ?? 0, Number(ev.num_turns ?? 1));
+            o.onUsage({
+              inputTokens: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+              outputTokens: u.output_tokens ?? 0,
+              cacheReadTokens: u.cache_read_input_tokens ?? 0,
+              planUsd: Number(ev.total_cost_usd ?? 0),
+              turns: Number(ev.num_turns ?? 1),
+            });
           }
         }
       });

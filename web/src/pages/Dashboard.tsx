@@ -1,7 +1,7 @@
-import { ArrowRight, HandPalm, PaperPlaneTilt, Sparkle, TreeStructure, Lightning } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { ArrowRight, Coins, HandPalm, PaperPlaneTilt, Sparkle, TreeStructure, Lightning } from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
 import type { Flow } from '../../../shared/types';
-import { api, timeAgo } from '../api';
+import { api, money, timeAgo } from '../api';
 import { go } from '../router';
 import { useStore } from '../store';
 import { Badge, Button, Card, Kbd, STATUS_TONE, StatusDot, Textarea, cx } from '../ui';
@@ -23,6 +23,12 @@ export default function Dashboard() {
   const drafts = outbox.filter((o) => o.status === 'draft');
   const recent = Object.values(runs).sort((a, b) => b.startedAt - a.startedAt).slice(0, 6);
   const today = Object.values(runs).filter((r) => r.startedAt > Date.now() - 86400000).length;
+  type Spend = { costUsd: number; planUsd: number; runs: number };
+  const [spend, setSpend] = useState<{ today: Spend; month: Spend } | null>(null);
+  const finished = Object.values(runs).filter((r) => r.endedAt).length;
+  useEffect(() => {
+    void api<{ today: Spend; month: Spend }>('/usage/summary').then(setSpend);
+  }, [finished]);
   const def = settings?.providers.find((p) => p.id === settings.defaultModel.provider);
   const defReady = def && def.enabled && (def.kind === 'claude-cli' || !!def.apiKey);
   const hour = new Date().getHours();
@@ -88,11 +94,18 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-panel md:grid-cols-4 [&>*]:border-line max-md:[&>*:nth-child(odd)]:border-r max-md:[&>*:nth-child(-n+2)]:border-b md:[&>*:not(:last-child)]:border-r">
+      <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-panel md:grid-cols-5 [&>*]:border-line max-md:[&>*:nth-child(odd)]:border-r max-md:[&>*:nth-child(-n+2)]:border-b md:[&>*:not(:last-child)]:border-r">
         <Stat icon={<TreeStructure />} label="Teams" value={flows.length} href="#/flows" />
         <Stat icon={<Lightning />} label="Runs today" value={today} href="#/runs" />
         <Stat icon={<HandPalm />} label="Waiting for you" value={pending.length} href="#/inbox" hot={pending.length > 0} />
         <Stat icon={<PaperPlaneTilt />} label="Drafts to post" value={drafts.length} href="#/outbox" />
+        <Stat
+          icon={<Coins />}
+          label={spend?.month.planUsd ? `This month · ≈${money(spend.month.planUsd)} of plan` : 'Spent this month'}
+          value={money(spend?.month.costUsd)}
+          href="#/runs"
+          title={spend ? `Money spent on API keys this month: ${money(spend.month.costUsd)}. Claude-plan usage this month is worth ≈${money(spend.month.planUsd)} at API prices; it is not charged, it counts toward your plan's limits.` : undefined}
+        />
       </div>
 
       {pending.length > 0 && (
@@ -167,9 +180,9 @@ export default function Dashboard() {
   );
 }
 
-function Stat({ icon, label, value, href, hot }: { icon: React.ReactNode; label: string; value: number; href: string; hot?: boolean }) {
+function Stat({ icon, label, value, href, hot, title }: { icon: React.ReactNode; label: string; value: number | string; href: string; hot?: boolean; title?: string }) {
   return (
-    <a href={href} className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-white/[0.02]">
+    <a href={href} title={title} className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-white/[0.02]">
       <div className={cx('grid size-8 place-items-center rounded-lg border border-line bg-white/[0.02] [&_svg]:size-4', hot ? 'text-amber-300 border-amber-400/30' : 'text-ink-3 group-hover:text-ink-2')}>{icon}</div>
       <div>
         <div className={cx('text-[19px] font-semibold leading-none tabular-nums tracking-tight', hot && 'text-amber-300')}>{value}</div>
