@@ -146,7 +146,7 @@ export default function Settings() {
             </Select>
           </Field>
           {s.transcription === 'local-whisper' && (
-            <Field label="Whisper model" hint="tiny / base / small / medium / large-v3 — bigger is slower and better">
+            <Field label="Whisper model" hint="turbo is best for Hindi and mixed speech, and fast on a GPU. Smaller models are faster but often get the language wrong">
               <Select value={s.whisperModel} onChange={(e) => setS({ ...s, whisperModel: e.target.value })}>
                 {['tiny', 'base', 'small', 'medium', 'large-v3', 'turbo'].map((m) => (
                   <option key={m}>{m}</option>
@@ -154,6 +154,15 @@ export default function Settings() {
               </Select>
             </Field>
           )}
+          <Field label="Caption language" hint="Hinglish writes Hindi in English letters, the way reel captions usually look">
+            <Select value={s.transcriptLanguage ?? 'auto'} onChange={(e) => setS({ ...s, transcriptLanguage: e.target.value as S['transcriptLanguage'] })}>
+              <option value="auto">Detect automatically</option>
+              <option value="hinglish">Hinglish (Hindi in English letters)</option>
+              <option value="hi">Hindi (Devanagari)</option>
+              <option value="en">English</option>
+              <option value="translate">Translate the speech into English</option>
+            </Select>
+          </Field>
         </Card>
       </section>
     </div>

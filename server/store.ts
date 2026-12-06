@@ -109,7 +109,8 @@ export function defaultSettings(): Settings {
     claudePath: 'claude',
     claudeAllowedTools: 'WebSearch,WebFetch',
     transcription: 'local-whisper',
-    whisperModel: 'base',
+    whisperModel: 'turbo', // large-v3-turbo: far better than base on Hindi and mixed speech, fast on a GPU
+    transcriptLanguage: 'auto',
     setupDone: false,
   };
 }

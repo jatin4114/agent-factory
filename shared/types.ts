@@ -252,6 +252,8 @@ export interface CustomTool {
   updatedAt: number;
 }
 
+export type TranscriptLanguage = 'auto' | 'hinglish' | 'hi' | 'en' | 'translate';
+
 export interface Settings {
   providers: Provider[];
   defaultModel: ModelRef;
@@ -261,6 +263,8 @@ export interface Settings {
   claudeAllowedTools: string;
   transcription: 'local-whisper' | 'api';
   whisperModel: string;
+  /** Caption language: auto-detect, Hinglish in Roman letters, Hindi in Devanagari, English, or translate the speech into English. */
+  transcriptLanguage?: TranscriptLanguage;
   setupDone: boolean;
   prices?: Record<string, { in: number; out: number }>; // USD per 1M tokens, by model name; overrides the built-in table
 }

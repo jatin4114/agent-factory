@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getSettings, wsPath, wsRel } from '../store.ts';
 import { type Plugin, schema, str, num } from './types.ts';
+import type { TranscriptLanguage } from '../../shared/types.ts';
 
 function run(cmd: string, args: string[], opts: { cwd?: string; signal?: AbortSignal } = {}): Promise<{ out: string; err: string }> {
   return new Promise((resolve, reject) => {
@@ -123,8 +124,22 @@ function verticalFilter(mode: string) {
   ];
 }
 
-async function transcribe(file: string, ctx: { cred(k: string): string; signal?: AbortSignal }) {
+// Whisper writes Hindi in Devanagari. Told the speech is English and shown a Roman-script example, it writes
+// Hinglish the way people type it ("aaj hum baat karenge"), which is what reel captions use.
+const HINGLISH_PROMPT = 'Haan dosto, aaj hum baat karenge ki Bitcoin kya hai aur yeh kaise kaam karta hai. Toh chaliye shuru karte hain.';
+const LANGS: TranscriptLanguage[] = ['auto', 'hinglish', 'hi', 'en', 'translate'];
+
+/** Whisper options for a caption language. */
+function langOpts(lang: TranscriptLanguage): { language?: string; prompt?: string; translate?: boolean } {
+  if (lang === 'hinglish') return { language: 'en', prompt: HINGLISH_PROMPT };
+  if (lang === 'hi' || lang === 'en') return { language: lang };
+  if (lang === 'translate') return { translate: true };
+  return {};
+}
+
+async function transcribe(file: string, ctx: { cred(k: string): string; signal?: AbortSignal }, language?: TranscriptLanguage) {
   const s = getSettings();
+  const lo = langOpts(language ?? s.transcriptLanguage ?? 'auto');
   const base = file.replace(/\.[^.]+$/, '');
   const srtFile = base + '.srt';
   if (s.transcription === 'api') {
@@ -136,9 +151,11 @@ async function transcribe(file: string, ctx: { cred(k: string): string; signal?:
     const fd = new FormData();
     fd.append('file', new Blob([fs.readFileSync(audio)]), 'audio.mp3');
     fd.append('model', 'whisper-1');
+    if (lo.language && !lo.translate) fd.append('language', lo.language);
+    if (lo.prompt) fd.append('prompt', lo.prompt);
     fd.append('response_format', 'verbose_json');
     fd.append('timestamp_granularities[]', 'segment');
-    const r = await fetch(`${(p?.baseUrl || 'https://api.openai.com/v1').replace(/\/$/, '')}/audio/transcriptions`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: fd, signal: ctx.signal });
+    const r = await fetch(`${(p?.baseUrl || 'https://api.openai.com/v1').replace(/\/$/, '')}/audio/${lo.translate ? 'translations' : 'transcriptions'}`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: fd, signal: ctx.signal });
     fs.rmSync(audio, { force: true });
     if (!r.ok) throw new Error(`Transcription failed ${r.status}: ${(await r.text()).slice(0, 300)}`);
     const j = await r.json();
@@ -146,7 +163,12 @@ async function transcribe(file: string, ctx: { cred(k: string): string; signal?:
     fs.writeFileSync(srtFile, buildSrt(segs));
     return { segs, srtFile };
   }
-  await run('whisper', [file, '--model', s.whisperModel || 'base', '--output_format', 'srt', '--output_dir', path.dirname(file), '--fp16', 'False'], { signal: ctx.signal });
+  // No --fp16 flag: Whisper uses fp16 on a GPU (much faster) and falls back to fp32 on the CPU by itself.
+  const args = [file, '--model', s.whisperModel || 'turbo', '--output_format', 'srt', '--output_dir', path.dirname(file), '--verbose', 'False'];
+  if (lo.language) args.push('--language', lo.language);
+  if (lo.prompt) args.push('--initial_prompt', lo.prompt);
+  if (lo.translate) args.push('--task', 'translate');
+  await run('whisper', args, { signal: ctx.signal });
   const produced = path.join(path.dirname(file), path.basename(file).replace(/\.[^.]+$/, '') + '.srt');
   if (produced !== srtFile && fs.existsSync(produced)) fs.renameSync(produced, srtFile);
   return { segs: parseSrt(fs.readFileSync(srtFile, 'utf8')), srtFile };
@@ -169,11 +191,18 @@ export const videoPlugin: Plugin = {
     {
       name: 'transcribe',
       description:
-        'Transcribe a video/audio file. Saves an .srt next to it and returns timestamped lines like "[12.3-15.8] text" so you can pick the best moments.',
-      parameters: schema({ path: ['string', 'Media path in workspace'] }, ['path']),
+        'Transcribe a video/audio file. Saves an .srt next to it and returns timestamped lines like "[12.3-15.8] text" so you can pick the best moments. The caption language comes from Settings unless you pass one.',
+      parameters: schema(
+        {
+          path: ['string', 'Media path in workspace'],
+          language: ['string', 'Optional: auto, hinglish (Hindi in Roman letters), hi (Devanagari), en, or translate (into English). Leave out to use Settings.'],
+        },
+        ['path'],
+      ),
       async run(a, ctx) {
         const file = wsPath(str(a.path));
-        const { segs, srtFile } = await transcribe(file, ctx);
+        const lang = LANGS.find((l) => l === str(a.language).toLowerCase());
+        const { segs, srtFile } = await transcribe(file, ctx, lang);
         const lines = segs.map((s) => `[${s.start.toFixed(1)}-${s.end.toFixed(1)}] ${s.text}`).join('\n');
         return `Captions saved: ${wsRel(srtFile)}\nDuration covered: ${segs.at(-1)?.end.toFixed(1) ?? 0}s\n\n${lines.slice(0, 40000)}`;
       },
