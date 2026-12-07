@@ -163,6 +163,17 @@ export default function Settings() {
               <option value="translate">Translate the speech into English</option>
             </Select>
           </Field>
+          <Field label="Carousel design" hint="Auto picks a design pack from the video's topic. Pick one to use it for every carousel">
+            <Select value={s.carouselPack ?? 'auto'} onChange={(e) => setS({ ...s, carouselPack: e.target.value })}>
+              <option value="auto">Auto: match the topic</option>
+              <option value="midnight-glass">Midnight Glass: tech and AI (your brand)</option>
+              <option value="ledger">Ledger: money, finance, crypto</option>
+              <option value="calm">Calm: health, fitness, food</option>
+              <option value="notebook">Notebook: study, science, how-to</option>
+              <option value="headline">Headline: news, law, policy</option>
+              <option value="sunrise">Sunrise: motivation, career, life</option>
+            </Select>
+          </Field>
         </Card>
       </section>
     </div>

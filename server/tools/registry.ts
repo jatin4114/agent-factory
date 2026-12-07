@@ -7,12 +7,13 @@ import type { McpServer, PluginInfo, ToolInfo } from '../../shared/types.ts';
 import { customTools, getSettings, wsPath, wsRel, WORKSPACE } from '../store.ts';
 import { filesPlugin, memoryPlugin } from './files.ts';
 import { builderPlugin, mediaPlugin } from './media.ts';
+import { slidesPlugin } from './slides.ts';
 import { socialPlugin } from './social.ts';
 import type { Plugin, ToolContext, ToolImpl } from './types.ts';
 import { videoPlugin } from './video.ts';
 import { webPlugin } from './web.ts';
 
-export const plugins: Plugin[] = [webPlugin, filesPlugin, memoryPlugin, videoPlugin, mediaPlugin, socialPlugin, builderPlugin];
+export const plugins: Plugin[] = [webPlugin, filesPlugin, memoryPlugin, videoPlugin, mediaPlugin, socialPlugin, slidesPlugin, builderPlugin];
 
 // ---------- Custom JS tools ----------
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (...args: string[]) => (...a: unknown[]) => Promise<unknown>;

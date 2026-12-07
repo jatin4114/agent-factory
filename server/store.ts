@@ -111,6 +111,7 @@ export function defaultSettings(): Settings {
     transcription: 'local-whisper',
     whisperModel: 'turbo', // large-v3-turbo: far better than base on Hindi and mixed speech, fast on a GPU
     transcriptLanguage: 'auto',
+    carouselPack: 'auto',
     setupDone: false,
   };
 }

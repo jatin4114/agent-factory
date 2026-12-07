@@ -265,6 +265,8 @@ export interface Settings {
   whisperModel: string;
   /** Caption language: auto-detect, Hinglish in Roman letters, Hindi in Devanagari, English, or translate the speech into English. */
   transcriptLanguage?: TranscriptLanguage;
+  /** Carousel design pack: 'auto' lets the Slide Maker pick by topic, or a pack id to always use it. */
+  carouselPack?: string;
   setupDone: boolean;
   prices?: Record<string, { in: number; out: number }>; // USD per 1M tokens, by model name; overrides the built-in table
 }
