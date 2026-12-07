@@ -7,6 +7,7 @@ import { bus } from '../bus.ts';
 import { chat, completeWithUsage, resolveModel, type ChatMessage, type ChatUsage, type ToolCall, type ToolSpec } from '../llm/index.ts';
 import { ResumeFailed, runClaudeAgent } from '../claude/agent.ts';
 import { skillPlugin } from '../skills.ts';
+import { readAgentFile, type AgentFile } from '../teamfiles.ts';
 import { checkpoints, getSettings, PORT, runs, uid, WORKSPACE, wsPath, wsRel } from '../store.ts';
 import { getTool, makeToolContext } from '../tools/registry.ts';
 import { expireRunApprovals, requestApproval } from './approvals.ts';
@@ -116,6 +117,8 @@ export function render(tpl: string, rc: RunCtx, input: string, jsonEscape = fals
     else if (k === 'date') v = new Date().toDateString();
     else if (k === 'time') v = new Date().toLocaleTimeString();
     else if (k === 'workspace') v = WORKSPACE;
+    else if (k === 'outputs') v = rc.run.outputs ? rc.run.outputs.join(', ') : 'everything';
+    else if (k === 'kind') v = rc.run.kind ?? 'unknown';
     else if (k.startsWith('node.')) {
       const id = rc.byLabel.get(k.slice(5).toLowerCase());
       v = id ? rc.run.nodes[id]?.output ?? '' : undefined;
@@ -180,7 +183,7 @@ function ckSet(runId: string, key: string, messages: ChatMessage[], flushNow = f
   }
 }
 
-async function runAgent(rc: RunCtx, nodeId: string, label: string, cfg: AgentConfig, task: string, workers: Worker[] = [], ckKey = nodeId): Promise<string> {
+async function runAgent(rc: RunCtx, nodeId: string, label: string, cfg: AgentConfig, task: string, workers: Worker[] = [], ckKey = nodeId, followUp?: string): Promise<string> {
   const run = rc.run;
   if (run.dryRun) {
     for (const w of workers) {
@@ -210,7 +213,7 @@ async function runAgent(rc: RunCtx, nodeId: string, label: string, cfg: AgentCon
   const { provider, model } = resolveModel(cfg.model);
   if (provider.kind !== 'claude-cli' && (cfg.skills?.length || cfg.shell))
     addStep(rc, nodeId, { type: 'log', text: `Skills and shell access only work on the Claude plan engine; ${provider.name} runs without them` });
-  if (provider.kind === 'claude-cli') return runAgentWithClaude(rc, nodeId, label, cfg, task, workers, ckKey, specs, system, model, unavailable);
+  if (provider.kind === 'claude-cli') return runAgentWithClaude(rc, nodeId, label, cfg, task, workers, ckKey, specs, system, model, unavailable, followUp);
   const saved = ckGet(run.id, ckKey);
   const messages: ChatMessage[] = saved ?? [{ role: 'user', content: task || '(no input — use your instructions)' }];
   if (saved) addStep(rc, nodeId, { type: 'log', text: `Resumed from checkpoint (${saved.filter((m) => m.role === 'assistant').length} model turns kept)` });
@@ -297,6 +300,7 @@ async function runAgentWithClaude(
   system: string,
   model: string,
   unavailable: string[],
+  followUp?: string,
 ): Promise<string> {
   const run = rc.run;
   // Claude Code's own web tools are better than the keyless fallbacks and run on the same plan.
@@ -314,8 +318,9 @@ async function runAgentWithClaude(
 
   let sid = checkpoints.get(run.id)?.sessions?.[ckKey];
   const resume = !!sid;
-  if (resume) addStep(rc, nodeId, { type: 'log', text: 'Resuming the Claude Code session' });
+  if (resume) addStep(rc, nodeId, { type: 'log', text: followUp ? 'Back to the same Claude Code session with your feedback' : 'Resuming the Claude Code session' });
   else {
+    if (followUp) task = `${task}\n\n${followUp}`;
     if (unavailable.length) addStep(rc, nodeId, { type: 'log', text: `Tools not available, skipped: ${unavailable.join('; ')}` });
     sid = randomUUID();
     ckPatch(run.id, (c) => (c.sessions = { ...(c.sessions ?? {}), [ckKey]: sid! }), true);
@@ -353,6 +358,7 @@ async function runAgentWithClaude(
     maxTurns: Math.max(1, cfg.maxSteps || 8) * 2 + 2 + (cfg.shell ? 20 : 0),
     sessionId: sid!,
     resume,
+    followUp,
     signal: rc.signal,
     port: PORT,
     callTool,
@@ -383,7 +389,7 @@ async function runAgentWithClaude(
     addStep(rc, nodeId, { type: 'log', text: 'The earlier Claude Code session was not found; starting this agent again' });
     const fresh = randomUUID();
     ckPatch(run.id, (c) => (c.sessions![ckKey] = fresh), true);
-    return runClaudeAgent({ ...opts, sessionId: fresh, resume: false });
+    return runClaudeAgent({ ...opts, task: followUp ? `${task}\n\n${followUp}` : task, sessionId: fresh, resume: false });
   } finally {
     plugin?.cleanup();
   }
@@ -502,8 +508,156 @@ async function execToolCall(rc: RunCtx, nodeId: string, label: string, cfg: Agen
 }
 
 // ---------- graph execution ----------
+function agentFileOf(n: FlowNode): AgentFile | null {
+  if (!n.data.agentFile) return null;
+  try {
+    return readAgentFile(n.data.agentFile);
+  } catch (e) {
+    throw new Error(`Agent file ${n.data.agentFile}: ${(e as Error).message}`);
+  }
+}
+
 function agentCfg(n: FlowNode): AgentConfig {
-  return { ...DEFAULT_AGENT, ...(n.data.agent ?? {}), name: n.data.agent?.name || n.data.label };
+  const f = agentFileOf(n);
+  return { ...DEFAULT_AGENT, ...(n.data.agent ?? {}), ...(f?.cfg ?? {}), name: f?.cfg.name || n.data.agent?.name || n.data.label };
+}
+
+/** Outputs a node works for (from its agent file, else the node). Empty = it always runs. */
+function runsForOf(n: FlowNode): string[] {
+  try {
+    const f = agentFileOf(n);
+    if (f?.runsFor.length) return f.runsFor;
+  } catch {
+    /* a broken file fails when the node runs, with a clear message */
+  }
+  return n.data.runsFor ?? [];
+}
+
+/** False when the run has a tick-list and none of this node's outputs are ticked. */
+function wanted(run: Run, n: FlowNode): boolean {
+  const tags = runsForOf(n);
+  return !tags.length || !run.outputs || tags.some((t) => run.outputs!.includes(t));
+}
+
+const outputLabels = (run: Run, ids: string[]) => ids.map((id) => run.catalog?.find((c) => c.id === id)?.label ?? id).join(', ') || 'nothing';
+
+/** The tick-list step: what should the team make from this video? */
+async function chooseOutputs(rc: RunCtx, n: FlowNode, input: string): Promise<string> {
+  const run = rc.run;
+  const d = n.data;
+  if (!run.kind)
+    for (const st of Object.values(run.nodes)) {
+      const m = /^Kind:\s*([a-z-]+)\s*$/im.exec(st.output ?? '');
+      if (m) {
+        run.kind = m[1].toLowerCase();
+        break;
+      }
+    }
+  const kind = run.kind;
+  const catalog = (run.catalog ?? []).filter((c) => !c.kinds?.length || !kind || c.kinds.includes(kind));
+  if (!catalog.length) return input;
+  const ids = new Set(catalog.map((c) => c.id));
+  let suggested: string[] = [];
+  if (run.outputsGiven && run.outputs) suggested = run.outputs.filter((id) => ids.has(id));
+  else {
+    const line = /suggested outputs?\s*[:=]\s*(.+)$/im.exec(input)?.[1] ?? '';
+    suggested = line.split(/[\s,]+/).map((s) => s.replace(/[`*_.]/g, '').trim()).filter((id) => ids.has(id));
+    if (!suggested.length) suggested = (run.presets?.find((p) => p.defaultFor === kind)?.outputs ?? [...ids]).filter((id) => ids.has(id));
+  }
+  if (run.dryRun || (run.mode !== 'pilot' && run.outputsGiven)) {
+    run.outputs = suggested;
+    addStep(rc, n.id, { type: 'log', text: `Making: ${outputLabels(run, suggested)}` });
+    return input;
+  }
+  run.nodes[n.id].status = 'waiting';
+  run.status = 'waiting';
+  touch(run, true);
+  const a = await requestApproval(
+    {
+      runId: run.id,
+      flowName: rc.flow.name,
+      nodeId: n.id,
+      nodeLabel: d.label,
+      kind: 'choose',
+      key: `choose:${n.id}`,
+      title: d.message || `What should the team make from this ${kind ? `${kind} ` : ''}video?`,
+      content: input,
+      choices: catalog.map((c) => ({ id: c.id, label: c.label, hint: c.hint, checked: suggested.includes(c.id) })),
+    },
+    rc.signal,
+  );
+  run.nodes[n.id].status = 'running';
+  syncStatus(run);
+  if (a.status === 'expired') throw new Error('Cancelled');
+  if (a.status !== 'approved') {
+    run.nodes[n.id].status = 'rejected';
+    run.nodes[n.id].output = a.note ?? '';
+    touch(run, true);
+    throw new Error('Rejected');
+  }
+  run.outputs = (a.chosen ?? suggested).filter((id) => ids.has(id));
+  addStep(rc, n.id, { type: 'approval', text: `Making: ${outputLabels(run, run.outputs)}` });
+  touch(run, true);
+  return a.content;
+}
+
+/**
+ * Pilot mode: show the owner each step's result before the team moves on. They approve it (edits flow on),
+ * send it back with a note (the agent redoes it, in the same session when it can), or stop the run.
+ * The result is checkpointed first, so a restart goes straight back to the review instead of redoing the work.
+ */
+async function pilotReview(rc: RunCtx, n: FlowNode, first: { out: string; round: number }, redo?: (note: string, prev: string) => Promise<string>): Promise<string> {
+  const run = rc.run;
+  let { out, round } = first;
+  for (;;) {
+    ckPatch(run.id, (c) => (c.done = { ...(c.done ?? {}), [`out:${n.id}`]: JSON.stringify({ out, round }) }), true);
+    if (run.mode !== 'pilot' || run.dryRun) return out;
+    run.nodes[n.id].status = 'waiting';
+    run.nodes[n.id].output = out;
+    run.status = 'waiting';
+    touch(run, true);
+    const a = await requestApproval(
+      {
+        runId: run.id,
+        flowName: rc.flow.name,
+        nodeId: n.id,
+        nodeLabel: n.data.label,
+        kind: 'review',
+        key: `review:${n.id}:${round}`,
+        round,
+        title: round > 1 ? `Check ${n.data.label}'s redo (try ${round})` : `Check ${n.data.label}'s work`,
+        content: out,
+      },
+      rc.signal,
+    );
+    run.nodes[n.id].status = 'running';
+    syncStatus(run);
+    touch(run, true);
+    addStep(rc, n.id, { type: 'approval', text: `${a.status === 'rejected' && a.note && redo ? 'sent back' : a.status}${a.note ? `: ${a.note}` : ''}` });
+    if (a.status === 'approved') return a.content;
+    if (a.status === 'expired') throw new Error('Cancelled');
+    if (a.note && redo && round < 5) {
+      out = await redo(a.note, a.content);
+      round++;
+      continue;
+    }
+    run.nodes[n.id].status = 'rejected';
+    run.nodes[n.id].output = a.note ?? '';
+    touch(run, true);
+    throw new Error('Rejected');
+  }
+}
+
+/** A result saved before a restart, still waiting for its pilot review. */
+function savedResult(rc: RunCtx, nodeId: string): { out: string; round: number } | null {
+  if (!rc.interrupted.has(nodeId)) return null;
+  const raw = checkpoints.get(rc.run.id)?.done?.[`out:${nodeId}`];
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 type FlowLike = Pick<Flow, 'name' | 'nodes' | 'edges'>;
@@ -540,8 +694,17 @@ function launch(run: Run, flow: FlowLike, interrupted = new Set<string>()) {
     });
 }
 
-export function startRun(flow: Flow, input: string, trigger: Run['trigger'], dryRun = false): Run {
+export interface RunOptions {
+  mode?: Run['mode'];
+  preset?: string; // a preset id from the flow
+  outputs?: string[]; // or an explicit tick-list
+}
+
+export function startRun(flow: Flow, input: string, trigger: Run['trigger'], dryRun = false, opts: RunOptions = {}): Run {
   const nodes = flow.nodes.filter((n) => n.type !== 'note');
+  const preset = opts.preset ? flow.presets?.find((p) => p.id === opts.preset) : undefined;
+  if (opts.preset && !preset) throw new Error(`Unknown preset "${opts.preset}". Presets: ${(flow.presets ?? []).map((p) => p.id).join(', ') || 'none'}`);
+  const outputs = opts.outputs?.length ? opts.outputs : preset?.outputs;
   const run: Run = {
     id: uid('run_'),
     flowId: flow.id,
@@ -556,6 +719,11 @@ export function startRun(flow: Flow, input: string, trigger: Run['trigger'], dry
     snapshot: { nodes: flow.nodes, edges: flow.edges },
     usage: { inputTokens: 0, outputTokens: 0, calls: 0 },
     budgetUsd: flow.budgetUsd && flow.budgetUsd > 0 ? flow.budgetUsd : undefined,
+    mode: opts.mode ?? flow.mode ?? 'ready',
+    catalog: flow.catalog,
+    presets: flow.presets,
+    outputs,
+    outputsGiven: !!outputs,
   };
   touch(run, true);
   launch(run, flow);
@@ -663,6 +831,13 @@ async function execute(run: Run, flow: FlowLike, signal: AbortSignal, interrupte
         progressed = true;
         continue;
       }
+      if (!wanted(run, n)) {
+        st(n.id).status = 'skipped';
+        st(n.id).steps.push({ ts: Date.now(), type: 'log', text: `Skipped: only runs for ${outputLabels(run, runsForOf(n))}, and none of those were ticked` });
+        touch(run);
+        progressed = true;
+        continue;
+      }
       const input =
         active.length === 0
           ? run.input
@@ -728,9 +903,19 @@ async function execNode(rc: RunCtx, n: FlowNode, input: string, workers: FlowNod
     case 'agent':
     case 'supervisor': {
       const cfg = agentCfg(n);
-      const task = render(d.prompt?.trim() ? d.prompt : '{{input}}', rc, input);
+      const tpl = agentFileOf(n)?.prompt?.trim() || d.prompt?.trim() || '{{input}}';
+      const task = render(tpl, rc, input);
       const ws: Worker[] = n.type === 'supervisor' ? workers.filter((w) => w.type === 'agent' || w.type === 'supervisor').map((w) => ({ id: w.id, label: w.data.label, cfg: agentCfg(w) })) : [];
-      return runAgent(rc, n.id, d.label, cfg, task, ws);
+      const redo = async (note: string, prev: string) => {
+        const followUp = `The owner reviewed your result and sent it back.\n\nTheir note: ${note}\n\nFix it. Redo any files that need it, then return the full corrected result (not only the changes).`;
+        const { provider } = resolveModel(cfg.model);
+        // On the Claude plan the agent continues its own session, so it remembers what it did.
+        if (provider.kind === 'claude-cli') return runAgent(rc, n.id, d.label, cfg, task, ws, n.id, followUp);
+        return runAgent(rc, n.id, d.label, cfg, `${task}\n\n## Your previous result\n${prev}\n\n${followUp}`, ws, `${n.id}#redo${Date.now()}`);
+      };
+      const saved = savedResult(rc, n.id);
+      if (saved) addStep(rc, n.id, { type: 'log', text: 'Result was ready before the restart; back to your review' });
+      return pilotReview(rc, n, saved ?? { out: await runAgent(rc, n.id, d.label, cfg, task, ws), round: 1 }, redo);
     }
 
     case 'router': {
@@ -758,6 +943,7 @@ async function execNode(rc: RunCtx, n: FlowNode, input: string, workers: FlowNod
     }
 
     case 'approval': {
+      if (d.pickOutputs) return chooseOutputs(rc, n, input);
       if (run.dryRun) {
         addStep(rc, n.id, { type: 'approval', text: 'auto-approved (dry run)' });
         return input;
@@ -784,55 +970,9 @@ async function execNode(rc: RunCtx, n: FlowNode, input: string, workers: FlowNod
     }
 
     case 'tool': {
-      const tool = getTool(d.tool ?? '');
-      if (!tool) throw new Error(`Tool "${d.tool}" is not available`);
-      let args: Record<string, unknown> = {};
-      const rendered = render(d.args?.trim() || '{}', rc, input, true);
-      try {
-        args = JSON.parse(rendered);
-      } catch {
-        throw new Error(`Arguments are not valid JSON after filling templates:\n${rendered.slice(0, 500)}`);
-      }
-      if (run.dryRun) {
-        addStep(rc, n.id, { type: 'tool', tool: tool.name, args, result: '(dry run — not executed)' });
-        return `🧪 Dry run — would call ${tool.name}`;
-      }
-      const repeatRisk = !!tool.sideEffect && rc.interrupted.has(n.id);
-      if (tool.sideEffect && (d.confirm !== false || repeatRisk)) {
-        run.nodes[n.id].status = 'waiting';
-        run.status = 'waiting';
-        touch(run, true);
-        const a = await requestApproval(
-          {
-            runId: run.id,
-            flowName: rc.flow.name,
-            nodeId: n.id,
-            nodeLabel: d.label,
-            kind: 'tool',
-            tool: tool.name,
-            key: `toolnode:${n.id}`,
-            title: repeatRisk ? `Run ${tool.name} again? The app closed while it was running, so it may already have happened.` : `Run ${tool.name}?`,
-            content: JSON.stringify(args, null, 2),
-          },
-          rc.signal,
-        );
-        run.nodes[n.id].status = 'running';
-        syncStatus(run);
-        if (a.status !== 'approved') {
-          run.nodes[n.id].status = 'rejected';
-          touch(run, true);
-          throw new Error('Rejected');
-        }
-        try {
-          args = JSON.parse(a.content);
-        } catch {
-          /* keep */
-        }
-      }
-      const t0 = Date.now();
-      const out = toText(await tool.run(args, makeToolContext({ runId: run.id, flowName: rc.flow.name, signal: rc.signal, log: (m) => addStep(rc, n.id, { type: 'log', text: m }), onUsage: (u) => addUsage(rc, n.id, u) })));
-      addStep(rc, n.id, { type: 'tool', tool: tool.name, args, result: out, ms: Date.now() - t0 });
-      return out;
+      const saved = savedResult(rc, n.id);
+      if (saved) return pilotReview(rc, n, saved);
+      return pilotReview(rc, n, { out: await runToolNode(rc, n, input), round: 1 });
     }
 
     case 'output': {
@@ -849,4 +989,59 @@ async function execNode(rc: RunCtx, n: FlowNode, input: string, workers: FlowNod
     default:
       return input;
   }
+}
+
+/** An Action node: call one tool with JSON arguments (templates filled in). */
+async function runToolNode(rc: RunCtx, n: FlowNode, input: string): Promise<string> {
+  const d = n.data;
+  const run = rc.run;
+  const tool = getTool(d.tool ?? '');
+  if (!tool) throw new Error(`Tool "${d.tool}" is not available`);
+  let args: Record<string, unknown> = {};
+  const rendered = render(d.args?.trim() || '{}', rc, input, true);
+  try {
+    args = JSON.parse(rendered);
+  } catch {
+    throw new Error(`Arguments are not valid JSON after filling templates:\n${rendered.slice(0, 500)}`);
+  }
+  if (run.dryRun) {
+    addStep(rc, n.id, { type: 'tool', tool: tool.name, args, result: '(dry run — not executed)' });
+    return `🧪 Dry run — would call ${tool.name}`;
+  }
+  const repeatRisk = !!tool.sideEffect && rc.interrupted.has(n.id);
+  if (tool.sideEffect && (d.confirm !== false || repeatRisk)) {
+    run.nodes[n.id].status = 'waiting';
+    run.status = 'waiting';
+    touch(run, true);
+    const a = await requestApproval(
+      {
+        runId: run.id,
+        flowName: rc.flow.name,
+        nodeId: n.id,
+        nodeLabel: d.label,
+        kind: 'tool',
+        tool: tool.name,
+        key: `toolnode:${n.id}`,
+        title: repeatRisk ? `Run ${tool.name} again? The app closed while it was running, so it may already have happened.` : `Run ${tool.name}?`,
+        content: JSON.stringify(args, null, 2),
+      },
+      rc.signal,
+    );
+    run.nodes[n.id].status = 'running';
+    syncStatus(run);
+    if (a.status !== 'approved') {
+      run.nodes[n.id].status = 'rejected';
+      touch(run, true);
+      throw new Error('Rejected');
+    }
+    try {
+      args = JSON.parse(a.content);
+    } catch {
+      /* keep */
+    }
+  }
+  const t0 = Date.now();
+  const out = toText(await tool.run(args, makeToolContext({ runId: run.id, flowName: rc.flow.name, signal: rc.signal, log: (m) => addStep(rc, n.id, { type: 'log', text: m }), onUsage: (u) => addUsage(rc, n.id, u) })));
+  addStep(rc, n.id, { type: 'tool', tool: tool.name, args, result: out, ms: Date.now() - t0 });
+  return out;
 }

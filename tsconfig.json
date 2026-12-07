@@ -14,5 +14,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["server", "shared", "web/src"]
+  "include": ["server", "shared", "web/src", "teams"]
 }

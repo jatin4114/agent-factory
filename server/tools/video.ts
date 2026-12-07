@@ -21,7 +21,7 @@ function run(cmd: string, args: string[], opts: { cwd?: string; signal?: AbortSi
     child.on('close', (code) => (code === 0 ? resolve({ out, err }) : reject(new Error(`${cmd} exited ${code}: ${err.slice(-1500)}`))));
   });
 }
-const ffmpeg = (args: string[], opts?: { cwd?: string; signal?: AbortSignal }) => run('ffmpeg', ['-y', '-hide_banner', ...args], opts);
+export const ffmpeg = (args: string[], opts?: { cwd?: string; signal?: AbortSignal }) => run('ffmpeg', ['-y', '-hide_banner', ...args], opts);
 
 export function toSec(t: unknown): number {
   if (typeof t === 'number') return t;
@@ -77,7 +77,7 @@ function chunkSegments(segs: Seg[], maxWords: number): Seg[] {
   return out;
 }
 
-async function probe(file: string) {
+export async function probe(file: string) {
   const { out } = await run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file]);
   const j = JSON.parse(out);
   const v = j.streams?.find((s: { codec_type: string }) => s.codec_type === 'video');
@@ -178,7 +178,7 @@ async function romanize(segs: Seg[], ctx: Pick<ToolContext, 'signal' | 'onUsage'
   return out.flat();
 }
 
-async function transcribe(file: string, ctx: Pick<ToolContext, 'cred' | 'signal' | 'onUsage' | 'log'>, language?: TranscriptLanguage) {
+export async function transcribe(file: string, ctx: Pick<ToolContext, 'cred' | 'signal' | 'onUsage' | 'log'>, language?: TranscriptLanguage) {
   const lang = language ?? getSettings().transcriptLanguage ?? 'auto';
   if (lang !== 'hinglish') return whisperPass(file, ctx, langOpts(lang));
   // Hinglish: Whisper is accurate in Devanagari, so transcribe in Hindi, then spell it out in Roman letters.
@@ -340,10 +340,39 @@ export const videoPlugin: Plugin = {
     {
       name: 'video_remove_silence',
       description: 'Remove silent pauses (jump-cut style). Good first pass for talking-head videos.',
-      parameters: schema({ input: ['string', 'Video path'], output: ['string', 'Output path'], threshold_db: ['number', 'Silence threshold dB (default -35)'], min_silence: ['number', 'Min pause length in s (default 0.6)'] }, ['input']),
+      parameters: schema(
+        {
+          input: ['string', 'Video path'],
+          output: ['string', 'Output path'],
+          threshold_db: ['number', 'Silence threshold dB (default -35)'],
+          min_silence: ['number', 'Min pause length in s (default 0.6)'],
+          srt: ['string', "Optional: the input's .srt. Its captions are moved onto the cut's timeline and saved next to the output, so there is no need to transcribe again"],
+          caption_words: ['number', 'With srt: most words per caption (default 4, for burned-in shorts captions)'],
+        },
+        ['input'],
+      ),
       async run(a, ctx) {
         const input = wsPath(str(a.input));
         const info = await probe(input);
+        // Captions follow the cut: chunk on the source timeline, then shift each time by the pauses removed before it.
+        const srtOut = (out: string, keep: [number, number][]) => {
+          if (!a.srt) return '';
+          const at = (t: number) => {
+            let acc = 0;
+            for (const [s, e] of keep) {
+              if (t < s) return acc;
+              if (t <= e) return acc + t - s;
+              acc += e - s;
+            }
+            return acc;
+          };
+          const segs = chunkSegments(parseSrt(fs.readFileSync(wsPath(str(a.srt)), 'utf8')), num(a.caption_words, 4))
+            .map((s) => ({ start: at(s.start), end: at(s.end), text: s.text }))
+            .filter((s) => s.end - s.start >= 0.2);
+          const file = out.replace(/\.mp4$/i, '') + '.srt';
+          fs.writeFileSync(file, buildSrt(segs));
+          return ` Captions moved to the new timeline: ${wsRel(file)}`;
+        };
         const { err } = await ffmpeg(['-i', input, '-af', `silencedetect=noise=${num(a.threshold_db, -35)}dB:d=${num(a.min_silence, 0.6)}`, '-f', 'null', '-'], { signal: ctx.signal });
         const starts = [...err.matchAll(/silence_start: ([\d.]+)/g)].map((m) => +m[1]);
         const ends = [...err.matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]);
@@ -356,13 +385,17 @@ export const videoPlugin: Plugin = {
           cursor = Math.max(0, (ends[i] ?? info.duration) - pad);
         });
         if (info.duration - cursor > 0.15) keep.push([cursor, info.duration]);
-        if (!starts.length) return 'No silences found; nothing removed.';
-        const expr = keep.map(([s, e]) => `between(t,${s.toFixed(3)},${e.toFixed(3)})`).join('+');
         const output = outPath(a.output, `outputs/tight-${stamp()}.mp4`);
+        if (!starts.length) {
+          // Still write the output (streams copied, no re-encode), so the next step always finds it.
+          await ffmpeg(['-i', input, '-map', '0:v:0', '-map', '0:a?', '-c', 'copy', output], { signal: ctx.signal });
+          return `No silences found; ${wsRel(output)} is the input unchanged (${info.duration.toFixed(1)}s).` + srtOut(output, [[0, info.duration]]);
+        }
+        const expr = keep.map(([s, e]) => `between(t,${s.toFixed(3)},${e.toFixed(3)})`).join('+');
         const fc = `[0:v]select='${expr}',setpts=N/FRAME_RATE/TB[v]` + (info.hasAudio ? `;[0:a]aselect='${expr}',asetpts=N/SR/TB[a]` : '');
         await ffmpeg(['-i', input, '-filter_complex', fc, '-map', '[v]', ...(info.hasAudio ? ['-map', '[a]'] : []), ...ENC, output], { signal: ctx.signal });
         const kept = keep.reduce((t, [s, e]) => t + e - s, 0);
-        return `Saved ${wsRel(output)}: ${info.duration.toFixed(1)}s → ${kept.toFixed(1)}s (${keep.length} segments)`;
+        return `Saved ${wsRel(output)}: ${info.duration.toFixed(1)}s → ${kept.toFixed(1)}s (${keep.length} segments).` + srtOut(output, keep);
       },
     },
     {

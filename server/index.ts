@@ -13,6 +13,7 @@ import { mountBridge } from './claude/bridge.ts';
 import { onPlanLimits, planLimits } from './claude/agent.ts';
 import { claudeCandidates, claudeVersion, findClaude } from './claude/cli.ts';
 import { installSkills, listSkills } from './skills.ts';
+import { parseAgentFile, teamPath } from './teamfiles.ts';
 import { templates } from './templates.ts';
 import { readMemory, writeMemory } from './tools/files.ts';
 import { getTool, makeToolContext, mcpStatus, pluginInfos, refreshMcp, toolInfos } from './tools/registry.ts';
@@ -151,7 +152,13 @@ app.post('/api/flows/:id/run', (req, res) => {
   if (!f) return res.status(404).json({ error: 'Not found' });
   const trig = f.nodes.find((n) => n.type === 'trigger');
   const input = typeof req.body?.input === 'string' ? req.body.input : (trig?.data.defaultInput ?? '');
-  res.json(startRun(f, input, req.body?.trigger === 'api' ? 'api' : 'manual', !!req.body?.dryRun));
+  const b = req.body ?? {};
+  try {
+    const opts = { mode: b.mode === 'pilot' || b.mode === 'ready' ? b.mode : undefined, preset: typeof b.preset === 'string' && b.preset ? b.preset : undefined, outputs: Array.isArray(b.outputs) ? b.outputs.map(String) : undefined };
+    res.json(startRun(f, input, b.trigger === 'api' ? 'api' : 'manual', !!b.dryRun, opts));
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
 });
 
 // ---------- templates + architect ----------
@@ -263,9 +270,32 @@ app.delete('/api/runs/:id', (req, res) => {
 });
 app.get('/api/approvals', (_q, r) => r.json(approvals.all().slice(0, 200)));
 app.post('/api/approvals/:id', (req, res) => {
-  const { decision, content, note } = req.body ?? {};
-  const a = resolveApproval(p(req, 'id'), decision === 'approved' ? 'approved' : 'rejected', content, note);
+  const { decision, content, note, chosen } = req.body ?? {};
+  const a = resolveApproval(p(req, 'id'), decision === 'approved' ? 'approved' : 'rejected', content, note, Array.isArray(chosen) ? chosen : undefined);
   return a ? res.json(a) : res.status(404).json({ error: 'Not found' });
+});
+
+// ---------- team files (agents written as plain-English .md files) ----------
+app.get('/api/team-file', (req, res) => {
+  try {
+    const abs = teamPath(String(req.query.path ?? ''));
+    if (!fs.existsSync(abs)) return res.status(404).json({ error: 'File not found' });
+    const text = fs.readFileSync(abs, 'utf8');
+    res.json({ path: String(req.query.path), abs, text, parsed: parseAgentFile(text) });
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
+});
+app.put('/api/team-file', (req, res) => {
+  try {
+    const abs = teamPath(String(req.body?.path ?? ''));
+    const text = String(req.body?.text ?? '');
+    const parsed = parseAgentFile(text); // check it reads before saving
+    fs.writeFileSync(abs, text);
+    res.json({ path: req.body.path, abs, text, parsed });
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
 });
 
 // ---------- outbox ----------

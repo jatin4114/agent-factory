@@ -22,12 +22,13 @@ export function requestApproval(input: Omit<Approval, 'id' | 'status' | 'created
   });
 }
 
-export function resolveApproval(id: string, decision: 'approved' | 'rejected' | 'expired', content?: string, note?: string) {
+export function resolveApproval(id: string, decision: 'approved' | 'rejected' | 'expired', content?: string, note?: string, chosen?: string[]) {
   const a = approvals.get(id);
   if (!a || a.status !== 'pending') return a;
   a.status = decision;
   if (content !== undefined) a.content = content;
   if (note) a.note = note;
+  if (chosen) a.chosen = chosen.map(String);
   a.resolvedAt = Date.now();
   approvals.put(a);
   bus.emit({ type: 'approval', approval: a });

@@ -10,6 +10,7 @@ import { apiValue } from '../llm/pricing.ts';
 export class ResumeFailed extends Error {}
 
 export interface ClaudeAgentOpts {
+  followUp?: string; // with resume: send this message (e.g. the owner's feedback) instead of "continue"
   model: string;
   system: string;
   task: string;
@@ -159,7 +160,7 @@ export async function runClaudeAgent(o: ClaudeAgentOpts): Promise<string> {
         if (o.resume && /no conversation found|session.*not found|could not find/i.test(msg)) return reject(new ResumeFailed(msg));
         reject(new Error(friendlyClaudeError(msg)));
       });
-      child.stdin.write(o.resume ? CONTINUE : o.task || '(no input — use your instructions)');
+      child.stdin.write(o.resume ? (o.followUp ?? CONTINUE) : o.task || '(no input — use your instructions)');
       child.stdin.end();
     });
   } finally {

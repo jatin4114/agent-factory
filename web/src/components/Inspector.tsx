@@ -1,6 +1,6 @@
-import { BookmarkSimple, Copy, Crown, Books, Plus, Trash, LinkBreak, X } from '@phosphor-icons/react';
+import { BookmarkSimple, Copy, Crown, Books, FileText, Plus, Trash, LinkBreak, X } from '@phosphor-icons/react';
 import { Glyph } from './Glyph';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AgentConfig, AgentDef, NodeData, RouteDef, Run } from '../../../shared/types';
 import { DEFAULT_AGENT } from '../../../shared/types';
 import { api } from '../api';
@@ -84,7 +84,13 @@ export function Inspector({
               </Field>
             )}
             {node.type === 'trigger' && <TriggerForm d={d} set={set} />}
-            {(node.type === 'agent' || node.type === 'supervisor') && <AgentNodeForm d={d} set={set} isLead={node.type === 'supervisor'} workers={workers} />}
+            {(node.type === 'agent' || node.type === 'supervisor') &&
+              (d.agentFile ? <AgentFileForm d={d} set={set} /> : <AgentNodeForm d={d} set={set} isLead={node.type === 'supervisor'} workers={workers} />)}
+            {node.type === 'approval' && d.pickOutputs && (
+              <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 text-[12px] text-amber-100/90">
+                This step shows you a tick-list of what to make (posts, slides, clips…). Agents whose outputs are not ticked are skipped.
+              </div>
+            )}
             {node.type === 'router' && <RouterForm d={d} set={set} />}
             {node.type === 'approval' && (
               <Field label="Message to you" hint="Shown in Approvals. You can edit the content before approving; the edited text flows on.">
@@ -240,6 +246,92 @@ function AgentNodeForm({ d, set, isLead, workers }: { d: NodeData; set: (p: Part
         task={d.prompt}
         onTask={(prompt) => set({ prompt })}
       />
+    </>
+  );
+}
+
+interface TeamFile {
+  path: string;
+  abs: string;
+  text: string;
+  parsed: { label: string; cfg: Partial<AgentConfig>; runsFor: string[]; summary: string };
+}
+
+/** An agent written as a plain-English file: show the file and save edits straight to it. */
+function AgentFileForm({ d, set }: { d: NodeData; set: (p: Partial<NodeData>) => void }) {
+  const toast = useStore((s) => s.toast);
+  const [file, setFile] = useState<TeamFile | null>(null);
+  const [text, setText] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setErr('');
+    api<TeamFile>(`/team-file?path=${encodeURIComponent(d.agentFile!)}`)
+      .then((f) => live && (setFile(f), setText(f.text)))
+      .catch((e) => live && setErr((e as Error).message));
+    return () => {
+      live = false;
+    };
+  }, [d.agentFile]);
+
+  async function save() {
+    setBusy(true);
+    try {
+      const f = await api<TeamFile>('/team-file', { method: 'PUT', body: { path: d.agentFile, text } });
+      setFile(f);
+      // Mirror the file on the canvas card; the run itself always reads the file.
+      set({ agent: { ...DEFAULT_AGENT, ...(d.agent ?? {}), ...f.parsed.cfg, name: f.parsed.cfg.name ?? d.label }, runsFor: f.parsed.runsFor });
+      toast('Saved. The next run uses it.', 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const cfg = file?.parsed.cfg;
+  const dirty = file && text !== file.text;
+  return (
+    <>
+      <div className="rounded-xl border border-violet-400/25 bg-violet-500/[0.06] p-3 text-[12px] text-violet-100/90">
+        <div className="mb-1 flex items-center gap-1.5 font-medium">
+          <FileText className="size-3.5" /> Defined in a file
+        </div>
+        Edit it here or in any editor. The top lines are settings; <b>## Instructions</b> is what the agent is told; <b>## Task</b> is the message it gets each run. Saved changes apply to the next run.
+        <div className="mt-1.5 break-all font-mono text-[11px] text-violet-200/70">{file?.abs ?? d.agentFile}</div>
+      </div>
+      {err && <div className="text-[12px] text-rose-300">{err}</div>}
+      {cfg && (
+        <div className="flex flex-wrap gap-1">
+          <Badge tone="violet">model: {cfg.model?.model ?? 'default'}</Badge>
+          {(cfg.tools ?? []).map((t) => (
+            <Badge key={t}>{t}</Badge>
+          ))}
+          {(cfg.skills ?? []).map((s) => (
+            <Badge key={s} tone="accent">
+              skill: {s}
+            </Badge>
+          ))}
+          {file!.parsed.runsFor.length ? (
+            <Badge tone="amber">runs for: {file!.parsed.runsFor.join(', ')}</Badge>
+          ) : (
+            <Badge tone="amber">always runs</Badge>
+          )}
+        </div>
+      )}
+      <Textarea autoGrow rows={18} className="font-mono text-[12px] leading-relaxed" value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="flex items-center gap-2">
+        <Button variant="primary" size="sm" loading={busy} disabled={!dirty} onClick={save}>
+          Save file
+        </Button>
+        {dirty && (
+          <Button variant="ghost" size="sm" onClick={() => setText(file!.text)}>
+            Undo changes
+          </Button>
+        )}
+      </div>
     </>
   );
 }

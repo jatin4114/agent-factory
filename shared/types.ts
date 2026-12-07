@@ -87,7 +87,29 @@ export interface NodeData {
   saveTo?: string;
   // note
   text?: string;
+  // content teams
+  agentFile?: string; // agent: settings + instructions come from this file (teams/...md), read on every run
+  runsFor?: string[]; // agent/tool: only runs when one of these outputs is ticked (empty = always)
+  pickOutputs?: boolean; // approval: show the output tick-list instead of a plain review
   [key: string]: unknown;
+}
+
+/** Pilot: you review every agent's result. Ready: you review only where the team has an approval step. */
+export type TeamMode = 'pilot' | 'ready';
+
+/** Something a team can make, such as a LinkedIn post. Ticked per run. */
+export interface OutputDef {
+  id: string;
+  label: string;
+  hint?: string;
+  kinds?: string[]; // e.g. ['long']: only offered for these video kinds
+}
+
+export interface PresetDef {
+  id: string;
+  label: string;
+  outputs: string[];
+  defaultFor?: string; // the kind this preset is the default for
 }
 
 export interface FlowNode {
@@ -118,6 +140,9 @@ export interface Flow {
   updatedAt: number;
   template?: string;
   budgetUsd?: number; // stop a run once it has used this much (API prices; Claude-plan usage counted at its API value)
+  mode?: TeamMode; // default 'ready'
+  catalog?: OutputDef[]; // outputs this team can make (content teams)
+  presets?: PresetDef[];
 }
 
 export type NodeStatus = 'pending' | 'running' | 'waiting' | 'done' | 'skipped' | 'failed' | 'rejected';
@@ -183,6 +208,12 @@ export interface Run {
   usage: Usage;
   budgetUsd?: number;
   resumes?: number; // times this run was resumed after a restart or retried
+  mode?: TeamMode;
+  catalog?: OutputDef[];
+  presets?: PresetDef[];
+  outputs?: string[]; // ticked outputs; undefined = everything runs
+  outputsGiven?: boolean; // outputs were chosen when the run started (preset or list)
+  kind?: string; // e.g. long / short, found by the first step
 }
 
 export interface Approval {
@@ -191,10 +222,13 @@ export interface Approval {
   flowName: string;
   nodeId: string;
   nodeLabel: string;
-  kind: 'node' | 'tool';
+  kind: 'node' | 'tool' | 'review' | 'choose'; // review = pilot-mode check of one agent's work; choose = output tick-list
   title: string;
   content: string; // editable text (or JSON args for tools)
   tool?: string;
+  choices?: { id: string; label: string; hint?: string; checked: boolean }[]; // choose
+  chosen?: string[]; // choose: what was ticked
+  round?: number; // review: 1 = first result, 2+ = after being sent back
   status: 'pending' | 'approved' | 'rejected' | 'expired';
   key?: string; // stable id so a resumed run re-attaches to the same approval
   note?: string;

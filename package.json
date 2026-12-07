@@ -10,7 +10,8 @@
     "build": "vite build",
     "start": "vite build && tsx server/index.ts",
     "serve": "tsx server/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "team:content": "tsx teams/build-team.ts content"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

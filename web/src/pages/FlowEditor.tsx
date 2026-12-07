@@ -29,7 +29,7 @@ import { LiveFeed, RunHeader, RunOutput } from '../components/RunView';
 import { go } from '../router';
 import { useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
-import { Button, Kbd, Modal, StatusDot, Textarea, cx } from '../ui';
+import { Button, Kbd, Modal, Select, StatusDot, Textarea, cx } from '../ui';
 
 const nid = (t: string) => `${t}_${Math.random().toString(36).slice(2, 8)}`;
 const serialize = (nodes: FNode[], edges: Edge[]) =>
@@ -265,7 +265,7 @@ function Editor({ id }: { id: string }) {
   });
 
   // ---------- run ----------
-  async function startRun(input: string, dryRun: boolean) {
+  async function startRun(input: string, dryRun: boolean, preset?: string) {
     // flush pending edits first
     const parsed = JSON.parse(current);
     if (current !== lastSaved.current) {
@@ -273,7 +273,7 @@ function Editor({ id }: { id: string }) {
       lastSaved.current = current;
       setSaveState('saved');
     }
-    const r = await api<Run>(`/flows/${id}/run`, { body: { input, dryRun } });
+    const r = await api<Run>(`/flows/${id}/run`, { body: { input, dryRun, preset } });
     useStore.setState((s) => ({ runs: { ...s.runs, [r.id]: s.runs[r.id] ?? r } }));
     setRunId(r.id);
     setPanelOpen(true);
@@ -367,6 +367,20 @@ function Editor({ id }: { id: string }) {
             />
             / run
           </label>
+          <div
+            className="ml-2 flex shrink-0 items-center rounded-md border border-line p-0.5 text-[11.5px]"
+            title="Pilot: you review every agent's result before the next one starts. Ready: you review once, where the team has an approval step."
+          >
+            {(['pilot', 'ready'] as const).map((m) => (
+              <button
+                key={m}
+                onClick={() => void saveMeta({ mode: m })}
+                className={cx('rounded px-2 py-0.5 capitalize', (flow.mode ?? 'ready') === m ? (m === 'pilot' ? 'bg-violet-500/25 text-violet-200' : 'bg-emerald-500/20 text-emerald-200') : 'text-ink-3 hover:text-ink')}
+              >
+                {m === 'pilot' ? 'Pilot · review each step' : 'Ready · review at the end'}
+              </button>
+            ))}
+          </div>
           <div className="ml-2 flex items-center gap-1 text-[11.5px] text-ink-3">
             {saveState === 'saved' ? (
               <>
@@ -510,7 +524,7 @@ function Editor({ id }: { id: string }) {
         </div>
       </div>
 
-      <RunDialog open={runOpen} onClose={() => setRunOpen(false)} hint={trigger?.data.inputHint} defaultInput={trigger?.data.defaultInput ?? ''} onRun={startRun} />
+      <RunDialog open={runOpen} onClose={() => setRunOpen(false)} hint={trigger?.data.inputHint} defaultInput={trigger?.data.defaultInput ?? ''} onRun={startRun} presets={flow.presets} mode={flow.mode} />
       <AiBuildDialog
         open={aiOpen}
         onClose={() => setAiOpen(false)}
@@ -561,8 +575,25 @@ function RunHistory({ runs, current, onSelect }: { runs: Run[]; current: string 
   );
 }
 
-function RunDialog({ open, onClose, defaultInput, hint, onRun }: { open: boolean; onClose: () => void; defaultInput: string; hint?: string; onRun: (input: string, dry: boolean) => Promise<void> }) {
+function RunDialog({
+  open,
+  onClose,
+  defaultInput,
+  hint,
+  onRun,
+  presets,
+  mode,
+}: {
+  open: boolean;
+  onClose: () => void;
+  defaultInput: string;
+  hint?: string;
+  onRun: (input: string, dry: boolean, preset?: string) => Promise<void>;
+  presets?: Flow['presets'];
+  mode?: Flow['mode'];
+}) {
   const [input, setInput] = useState(defaultInput);
+  const [preset, setPreset] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (open) setInput(defaultInput);
@@ -570,7 +601,7 @@ function RunDialog({ open, onClose, defaultInput, hint, onRun }: { open: boolean
   const go_ = async (dry: boolean) => {
     setBusy(true);
     try {
-      await onRun(input, dry);
+      await onRun(input, dry, preset || undefined);
     } finally {
       setBusy(false);
     }
@@ -607,6 +638,22 @@ function RunDialog({ open, onClose, defaultInput, hint, onRun }: { open: boolean
             }
           }}
         />
+        {!!presets?.length && (
+          <div className="space-y-1">
+            <div className="text-[12px] text-ink-2">What to make</div>
+            <Select value={preset} onChange={(e) => setPreset(e.target.value)}>
+              <option value="">Let the Planner suggest, then I tick</option>
+              {presets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
+            <div className="text-[11.5px] text-ink-3">
+              {(mode ?? 'ready') === 'pilot' ? 'Pilot mode: you still see the tick-list (pre-ticked) and review every step.' : 'Ready mode: with a preset the tick-list is skipped; you review once at the end.'}
+            </div>
+          </div>
+        )}
         <div className="text-[11.5px] text-ink-3">
           <Kbd>Ctrl ↵</Kbd> to run. You'll be asked before anything is posted or sent.
         </div>

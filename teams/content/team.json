@@ -1,0 +1,55 @@
+{
+  "_read_me": "The Content Team's shape. Agents live in agents/*.md (edit those to change what an agent does). This file holds the outputs you can tick, the presets, the order of steps and how they connect. After editing it, run: npm run team:content",
+  "name": "Content Team",
+  "emoji": "FilmStrip",
+  "description": "One video in (long or short), everything you tick out: edit, clips, thumbnail, copy, slides, posts, article, blog.",
+  "mode": "pilot",
+  "budgetUsd": 4,
+  "catalog": [
+    { "id": "main-video", "label": "Edited main video", "hint": "Long: YouTube. Short: Shorts, Reels, Facebook" },
+    { "id": "clips", "label": "Shorts from the long video", "hint": "3 to 5 vertical clips with captions", "kinds": ["long"] },
+    { "id": "thumbnail", "label": "Thumbnail / cover", "hint": "3 frame options and text ideas" },
+    { "id": "video-copy", "label": "Titles, descriptions, captions", "hint": "YouTube, Shorts, Reels, Facebook" },
+    { "id": "carousel", "label": "Carousel slides", "hint": "Instagram carousel and LinkedIn PDF" },
+    { "id": "linkedin-post", "label": "LinkedIn post" },
+    { "id": "x-thread", "label": "X thread", "hint": "Posted by hand (X charges per API post)" },
+    { "id": "threads-post", "label": "Threads post" },
+    { "id": "engagement-post", "label": "Engagement post", "hint": "A question or poll to start comments" },
+    { "id": "linkedin-article", "label": "LinkedIn article", "kinds": ["long"] },
+    { "id": "blog", "label": "Blog post for jatinpanghal.com", "kinds": ["long"] }
+  ],
+  "presets": [
+    { "id": "short-quick", "label": "Short · quick (edit, cover, captions)", "outputs": ["main-video", "thumbnail", "video-copy"], "defaultFor": "short" },
+    { "id": "short-plus", "label": "Short · plus (adds slides and posts)", "outputs": ["main-video", "thumbnail", "video-copy", "carousel", "linkedin-post", "x-thread", "threads-post"] },
+    { "id": "long-light", "label": "Long · light (edit, thumbnail, YouTube copy)", "outputs": ["main-video", "thumbnail", "video-copy"] },
+    { "id": "long-full", "label": "Long · full (everything)", "outputs": ["main-video", "clips", "thumbnail", "video-copy", "carousel", "linkedin-post", "x-thread", "threads-post", "engagement-post", "linkedin-article", "blog"], "defaultFor": "long" }
+  ],
+  "steps": [
+    { "id": "start", "type": "trigger", "label": "New video", "col": 0, "row": 0,
+      "inputHint": "Video path (any drive), then optional lines: title: …  kind: long|short  notes: …",
+      "defaultInput": "G:\\Video\\raw\\<folder>\\<file>.mp4\ntitle: \nnotes: " },
+    { "id": "prepare", "type": "tool", "label": "Prepare", "tool": "content_prepare", "args": "{\"request\": \"{{trigger}}\"}", "col": 1, "row": 0 },
+    { "id": "planner", "type": "agent", "agentFile": "content/agents/planner.md", "col": 2, "row": 0 },
+    { "id": "choose", "type": "approval", "label": "Choose outputs", "pickOutputs": true, "col": 3, "row": 0 },
+    { "id": "editor", "type": "agent", "agentFile": "content/agents/video-editor.md", "col": 4, "row": -3 },
+    { "id": "clipper", "type": "agent", "agentFile": "content/agents/clipper.md", "col": 4, "row": -2 },
+    { "id": "thumbs", "type": "agent", "agentFile": "content/agents/thumbnail-maker.md", "col": 4, "row": -1 },
+    { "id": "copy", "type": "agent", "agentFile": "content/agents/video-copywriter.md", "col": 4, "row": 0 },
+    { "id": "social", "type": "agent", "agentFile": "content/agents/social-writer.md", "col": 4, "row": 1 },
+    { "id": "longform", "type": "agent", "agentFile": "content/agents/longform-writer.md", "col": 4, "row": 2 },
+    { "id": "slides", "type": "agent", "agentFile": "content/agents/slide-maker.md", "col": 4, "row": 3 },
+    { "id": "reviewer", "type": "agent", "agentFile": "content/agents/reviewer.md", "col": 5, "row": 0 },
+    { "id": "final", "type": "approval", "label": "Final review", "message": "Everything the team made, with the Reviewer's checks. Edit anything, then approve to put it in the Outbox.", "col": 6, "row": 0 },
+    { "id": "packager", "type": "agent", "agentFile": "content/agents/packager.md", "col": 7, "row": 0 },
+    { "id": "done", "type": "output", "label": "Ready to post", "col": 8, "row": 0 }
+  ],
+  "edges": [
+    ["start", "prepare"], ["prepare", "planner"], ["planner", "choose"],
+    ["choose", "editor"], ["choose", "clipper"], ["choose", "thumbs"], ["choose", "copy"],
+    ["choose", "social"], ["choose", "longform"], ["choose", "slides"],
+    ["choose", "reviewer"],
+    ["editor", "reviewer"], ["clipper", "reviewer"], ["thumbs", "reviewer"], ["copy", "reviewer"],
+    ["social", "reviewer"], ["longform", "reviewer"], ["slides", "reviewer"],
+    ["reviewer", "final"], ["final", "packager"], ["packager", "done"]
+  ]
+}

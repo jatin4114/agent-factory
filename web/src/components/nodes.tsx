@@ -170,9 +170,15 @@ export const AgentNode = memo(function AgentNode({ id, data, selected, type }: N
             )}
           </div>
         )}
+        {!!data.runsFor?.length && (
+          <div className="truncate rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-200/90" title="Runs only when one of these outputs is ticked">
+            for: {data.runsFor.join(', ')}
+          </div>
+        )}
         <div className="flex items-center gap-2 text-[10.5px] text-ink-3">
           <span className="truncate">{a?.model?.model || defaultModel}</span>
           {a?.approval === 'always' && <ShieldCheck className="size-3 text-amber-400" />}
+          {data.agentFile && <span className="ml-auto truncate font-mono text-[10px] text-violet-300/70" title={data.agentFile}>{data.agentFile.split('/').pop()}</span>}
         </div>
       </div>
       <OutputPreview id={id} />
