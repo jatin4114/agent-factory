@@ -36,5 +36,10 @@ Switch at the top of the team's page in the app.
 - **Skills**: add names to `skills:`; set `shell: yes` if the skill runs scripts.
 - **Outputs, presets, order of steps**: edit `team.json`, then `npm run team:content`.
 
+## Your own edit
+Edited a reel yourself (in Claude Code)? Start with `edit: <final video>` in the input, or
+`/content start --edit <final video>`. The team posts that file unchanged, drops "Edited main video" from
+the tick-list, keeps the job in `<that project>\content\`, and gives the Planner your storyboard and notes.
+
 Each job's files: `G:\Video\projects\YYYY-MM-name\` (`brief.md`, `edit\`, `clips\`, `thumbs\`,
 `copy\`, `carousel\`, `review.md`, `ready-to-post.md`).

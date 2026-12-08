@@ -554,7 +554,9 @@ async function chooseOutputs(rc: RunCtx, n: FlowNode, input: string): Promise<st
       }
     }
   const kind = run.kind;
-  const catalog = (run.catalog ?? []).filter((c) => !c.kinds?.length || !kind || c.kinds.includes(kind));
+  // "Main video: ready" from the first step = the owner brought a finished edit, so nobody re-edits it.
+  const ownEdit = Object.values(run.nodes).some((st) => /^Main video:\s*ready/im.test(st.output ?? ''));
+  const catalog = (run.catalog ?? []).filter((c) => (!c.kinds?.length || !kind || c.kinds.includes(kind)) && !(ownEdit && c.id === 'main-video'));
   if (!catalog.length) return input;
   const ids = new Set(catalog.map((c) => c.id));
   let suggested: string[] = [];

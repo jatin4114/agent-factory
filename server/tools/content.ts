@@ -32,6 +32,43 @@ export function findVideoPath(text: string): string | null {
 }
 
 const field = (text: string, name: string) => new RegExp(`^\\s*${name}\\s*[:=]\\s*(.+)$`, 'im').exec(text)?.[1].trim();
+const unquote = (s: string) => s.replace(/^["']|["']$/g, '').trim();
+const real = (p: string) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p));
+
+/** The project folder (G:\Video\projects\<name>) a file lives in, if any. */
+function projectOf(abs: string): string | null {
+  const r = path.relative(real(wsPath(JOBS)), real(abs));
+  if (r.startsWith('..') || path.isAbsolute(r) || !r.includes(path.sep)) return null;
+  return r.split(path.sep)[0];
+}
+
+/** Newest storyboard and notes files of a crafted edit, so the writers know what the reel says and why. */
+function editNotes(project: string): string[] {
+  const base = wsPath(`${JOBS}/${project}`);
+  const found: { rel: string; kind: string; t: number }[] = [];
+  for (const sub of ['', 'exports']) {
+    const dir = path.join(base, sub);
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      const kind = /storyboard.*\.md$/i.test(f) ? 'storyboard' : /(notes|script).*\.md$/i.test(f) ? 'notes' : '';
+      if (kind) found.push({ rel: `${JOBS}/${project}/${sub ? sub + '/' : ''}${f}`, kind, t: fs.statSync(path.join(dir, f)).mtimeMs });
+    }
+  }
+  return ['storyboard', 'notes'].flatMap((k) => found.filter((f) => f.kind === k).sort((a, b) => b.t - a.t).slice(0, 1).map((f) => f.rel));
+}
+
+/** Put the owner's finished edit at <job>/edit/main.mp4: a hard link when on the same drive (no extra space), else a copy. */
+function placeEdit(editAbs: string, jobAbs: string): string {
+  const dest = path.join(jobAbs, 'edit', 'main.mp4');
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.rmSync(dest, { force: true });
+  try {
+    fs.linkSync(real(editAbs), dest);
+  } catch {
+    fs.copyFileSync(editAbs, dest);
+  }
+  return wsRel(dest);
+}
 
 /** Make the video readable from inside the workspace without copying it: link its folder into the job. */
 function linkSource(abs: string, jobAbs: string): string {
@@ -61,21 +98,31 @@ export const contentPlugin: Plugin = {
       name: 'content_prepare',
       description:
         'Start a content job from a request that contains a video path (any drive, or a workspace path). Makes projects/YYYY-MM-<name>/, links the video folder in (no copy), reads its length and size, decides long or short (vertical and 3 min or less = short; "kind: long|short" in the request wins), and transcribes it once (reused on re-runs). Returns the job facts, including a "Kind:" line.',
-      parameters: schema({ request: ['string', 'The request text: a video path, plus optional lines "title: …", "kind: long|short", "notes: …"'] }, ['request']),
+      parameters: schema(
+        { request: ['string', 'The request text: a video path, plus optional lines "title: …", "kind: long|short", "notes: …", and "edit: <finished video>" when the owner already edited it (then the raw path is optional)'] },
+        ['request'],
+      ),
       async run(a, ctx) {
         const req = str(a.request);
-        const given = findVideoPath(req);
-        if (!given) throw new Error('No video path found in the request. Give the full path of an .mp4/.mov file.');
-        const isAbs = path.isAbsolute(given);
-        const abs = isAbs ? given : wsPath(given);
+        const toAbs = (p: string) => (path.isAbsolute(p) ? p : wsPath(p));
+        // "edit: <file>" = the owner's finished (crafted) edit. It becomes the job's video; the team does not re-edit it.
+        const editGiven = field(req, 'edit') ? unquote(field(req, 'edit')!) : '';
+        const editAbs = editGiven ? toAbs(editGiven) : '';
+        if (editAbs && !fs.existsSync(editAbs)) throw new Error(`Finished edit not found: ${editGiven}`);
+        const given = findVideoPath(req.replace(/^\s*edit\s*[:=].*$/im, '')) ?? (editAbs ? null : undefined);
+        if (given === undefined) throw new Error('No video path found in the request. Give the full path of an .mp4/.mov file.');
+        const abs = given ? toAbs(given) : editAbs;
         if (!fs.existsSync(abs)) throw new Error(`Video not found: ${given}`);
 
-        const title = field(req, 'title') ?? path.basename(abs).replace(/\.[^.]+$/, '');
+        const project = editAbs ? projectOf(editAbs) : null;
+        const title = field(req, 'title') ?? (project ? project.replace(/^\d{4}-\d{2}-/, '').replace(/-/g, ' ') : path.basename(abs).replace(/\.[^.]+$/, ''));
         const month = new Date().toISOString().slice(0, 7);
-        const jobRel = `${JOBS}/${month}-${slug(field(req, 'job') ?? title)}`;
+        // A crafted edit's posts live with it: G:\Video\projects\<its project>\content\.
+        const jobRel = field(req, 'job') ? `${JOBS}/${month}-${slug(field(req, 'job')!)}` : project ? `${JOBS}/${project}/content` : `${JOBS}/${month}-${slug(title)}`;
         const jobAbs = wsPath(jobRel);
         fs.mkdirSync(jobAbs, { recursive: true });
-        const video = linkSource(abs, jobAbs);
+        const video = editAbs ? placeEdit(editAbs, jobAbs) : linkSource(abs, jobAbs);
+        const notesFiles = project ? editNotes(project) : [];
 
         const info = await probe(wsPath(video));
         const vertical = (info.height ?? 0) > (info.width ?? 0);
@@ -86,7 +133,8 @@ export const contentPlugin: Plugin = {
         const srtRel = `${jobRel}/transcript.srt`;
         const txtRel = `${jobRel}/transcript.txt`;
         let lines: string;
-        if (fs.existsSync(wsPath(txtRel)) && fs.existsSync(wsPath(srtRel))) {
+        const fresh = (p: string) => fs.existsSync(p) && fs.statSync(p).mtimeMs >= fs.statSync(wsPath(video)).mtimeMs;
+        if (fresh(wsPath(txtRel)) && fresh(wsPath(srtRel))) {
           lines = fs.readFileSync(wsPath(txtRel), 'utf8');
           ctx.log('Transcript already in the job folder; reused it');
         } else if (!info.hasAudio) {
@@ -109,6 +157,8 @@ export const contentPlugin: Plugin = {
           kind,
           source: abs,
           video,
+          ownEdit: editAbs || undefined, // the finished edit this job posts, unchanged
+          editNotes: notesFiles,
           duration: +info.duration.toFixed(1),
           width: info.width,
           height: info.height,
@@ -127,6 +177,8 @@ export const contentPlugin: Plugin = {
           `- Title: ${title}`,
           `Kind: ${kind}`,
           `- Video: ${video}`,
+          ...(editAbs ? [`Main video: ready (the owner's own edit, from ${editAbs}). Post it as it is; never re-edit it.`] : []),
+          ...(notesFiles.length ? [`- Edit notes (what the reel says, scene by scene; read them with the transcript): ${notesFiles.join(', ')}`] : []),
           `- Length: ${job.duration} s, ${info.width}x${info.height}${vertical ? ' (vertical)' : ''}, ${info.sizeMB} MB`,
           `- Transcript: ${txtRel} (${count} lines)`,
           `- Captions (.srt, same timeline as the video): ${srtRel}`,

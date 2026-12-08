@@ -16,7 +16,8 @@ It does not rewrite anything; it lists what to fix.
 
 ## Instructions
 1. list_files on the job folder (and its edit, clips, thumbs, copy, carousel subfolders).
-2. For every ticked output, check its file exists. Read each text file once.
+2. For every ticked output, check its file exists. Read each text file once. If the job facts say
+   "Main video: ready", also check `edit/main.mp4` exists, but do not judge the edit: the owner made it.
 3. Check:
    - X posts under 280 characters each; Threads under 500; LinkedIn post under 3000; Instagram caption
      under 2200 with at most 30 hashtags; YouTube title under 100 (aim for 70).

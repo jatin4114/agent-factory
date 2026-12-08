@@ -450,6 +450,7 @@ export async function makeCarousel(a: { output_dir: string; slides: Slide[]; pac
 
   const browser = findBrowser();
   const pngs: string[] = [];
+  const failed: string[] = [];
   if (!browser) {
     warnings.push('No Chrome or Edge found, so only slides.html was made. Install Chrome or set CHROME_PATH to export PNGs.');
   } else {
@@ -460,19 +461,26 @@ export async function makeCarousel(a: { output_dir: string; slides: Slide[]; pac
       plan.map(async (_, i) => {
         const png = path.join(dir, `slide-${String(i + 1).padStart(2, '0')}.png`);
         fs.rmSync(png, { force: true });
-        const slot = await takeSlot();
-        try {
-          await screenshot(browser, `${base}?only=${i + 1}`, png, path.join(DATA_DIR, 'chrome', `w${slot}`), ctx.signal);
-        } finally {
-          giveSlot(slot);
+        // Headless Chrome now and then exits without writing the image (more often with several at once): try again.
+        for (let attempt = 1; attempt <= 3 && !pngs[i]; attempt++) {
+          const slot = await takeSlot();
+          try {
+            await screenshot(browser, `${base}?only=${i + 1}`, png, path.join(DATA_DIR, 'chrome', `w${slot}`), ctx.signal);
+            pngs[i] = wsRel(png);
+          } catch (e) {
+            if (ctx.signal?.aborted) throw e;
+            if (attempt === 3) failed.push(`slide ${i + 1} (${(e as Error).message.slice(0, 120) || 'no error text'})`);
+          } finally {
+            giveSlot(slot);
+          }
         }
-        pngs[i] = wsRel(png);
       }),
     );
+    if (failed.length) warnings.push(`Not rendered after 3 tries: ${failed.join(', ')}. Call make_carousel again with the same slides.`);
   }
   return [
     `Design pack: ${pack.name} (${pack.id})`,
-    pngs.length ? `Rendered ${pngs.length} slides (1080x1350 PNG):\n${pngs.map((p) => `- ${p}`).join('\n')}` : '',
+    pngs.some(Boolean) ? `Rendered ${pngs.filter(Boolean).length} of ${plan.length} slides (1080x1350 PNG):\n${pngs.filter(Boolean).map((p) => `- ${p}`).join('\n')}` : '',
     `Preview: ${wsRel(htmlFile)}`,
     `Text: ${wsRel(path.join(dir, 'slides.md'))}  Plan: ${wsRel(path.join(dir, 'slides.json'))}`,
     warnings.length ? `Warnings:\n${warnings.map((w) => `- ${w}`).join('\n')}` : '',

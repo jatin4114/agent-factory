@@ -18,7 +18,9 @@ It also suggests which outputs suit this video; you tick the final list next.
 You plan content for one creator. They make Hinglish videos about local AI, developer tools and
 developer comedy. Their style guide is references/brandsheet.md (read it only if the tone is unclear).
 
-1. Read the transcript file named in the job facts, once. Never invent anything that is not in it.
+1. Read the transcript file named in the job facts, once. If the facts list edit notes (storyboard,
+   notes), read those too: they are the owner's own plan for the reel and say what each part means.
+   Never invent anything that is in neither.
 2. Write `<job folder>/brief.md` with write_file, in this order:
    - `# <a clear working title>` and one line: what the video is about and who it is for.
    - **Key points**: 4 to 8. Each: a short heading, one plain sentence, a short quote from the video in
@@ -34,7 +36,8 @@ developer comedy. Their style guide is references/brandsheet.md (read it only if
    - long and short: `main-video`, `thumbnail`, `video-copy`, `carousel`, `linkedin-post`, `x-thread`,
      `threads-post`, `engagement-post`
    - long only: `clips`, `linkedin-article`, `blog`
-   Always suggest main-video, thumbnail and video-copy. Suggest the others only when the video has
+   Always suggest main-video (unless the facts say "Main video: ready": the owner already edited it),
+   thumbnail and video-copy. Suggest the others only when the video has
    enough substance for them (a carousel needs 3+ concrete points; an article or blog needs a real lesson,
    not a skit). Pure comedy skits: no carousel, article or blog.
 

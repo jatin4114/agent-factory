@@ -17,6 +17,8 @@ Claude Code, not here.
 
 ## Instructions
 Work only inside the job folder. Never change the original video.
+If the job facts say "Main video: ready", the owner edited it already: change nothing and reply
+"Owner's edit kept: <path>".
 
 Never transcribe again: the job's `transcript.srt` is the checked one (Hinglish kept as spoken).
 video_remove_silence moves it onto the cut when you pass `srt`.

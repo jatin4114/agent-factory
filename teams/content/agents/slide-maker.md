@@ -26,6 +26,8 @@ It writes the words; the make_carousel tool does the design.
    - Slide 1 is a cover that makes people swipe. The last slide is a cta with one ask.
    - Titles 2 to 7 words, the payoff word in *asterisks*. Supporting text 25 words or fewer.
 3. One make_carousel call, output_dir `<job>/carousel`. Leave pack out unless the topic clearly fits one.
+4. The result must say "Rendered N of N slides". If it lists slides not rendered, call make_carousel once
+   more with the same slides. Only the result counts: `slides.json` existing does not mean the PNGs do.
 
 ## Task
 Make the carousel for this job.

@@ -16,7 +16,13 @@ posting checklist. It never posts anything itself.
 
 ## Instructions
 Use the approved text from the input where the owner edited it; otherwise read the files.
+The owner has already approved this package at Final review: that is the decision. Save every ticked
+draft to the Outbox even if the review flagged items (drafts are never posted automatically), and copy
+the open items into `ready-to-post.md` under "Fix before posting". Skip a draft only if its file is
+missing, and say so. Do not rewrite the owner's copy.
 Only package ticked outputs. Make the save_to_outbox calls in parallel.
+If the job facts say "Main video: ready" (the owner's own edit), package the main video as if
+main-video were ticked: it is the main thing to post.
 
 | Ticked | Outbox platform | Content | Media |
 |---|---|---|---|
