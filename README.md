@@ -100,6 +100,11 @@ Put brand voice and audience in **Tools → Memory** (`brand_voice`, `audience`)
 
 Research Brief · Content Studio · Shorts Factory · App Launchpad · Social Autopilot (daily) · Reddit Listener · Idea Triage · Outlier Scout (videos beating their creator's usual views, with sources) · Trial Reel Judge (A/B verdict on hold, shares and saves) · Demo Launch Kit (watches `inbox/demos` for a screen-recorded demo, e.g. from [Recordly](https://github.com/webadderallorg/Recordly), and turns it into clips and launch posts) · Reel Editor (uses the [reel-edit](https://github.com/Aadi1659/reel-edit-skill) skill) · Reel Effects (51 face-tracked effects via the `effects` skill). Skill templates need those skills in `~/.claude/skills`. Or describe what you want on the Home page and the **Architect** designs the team.
 
+Two ready-made teams live in `teams/` as editable Markdown agents plus a `team.json`:
+
+- **Content Team** (`npm run team:content`): one video in, every ticked output out (edit, clips, thumbnail, titles, carousel, posts, article), with Pilot or Ready review.
+- **Idea Team** (`npm run team:ideas`): runs every morning with no approvals. Scouts YouTube outliers (fast-rising videos, via `yt-dlp`, no API key), the web and Instagram links you drop in, scores the patterns, writes ranked ideas and outlines the top three.
+
 ## Platform notes
 
 - **No social credentials?** Agents save drafts to the **Outbox**; each card has Copy and "Open composer" (X, Threads, Reddit, Bluesky, LinkedIn intents).

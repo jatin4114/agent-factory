@@ -1,0 +1,144 @@
+{
+  "_read_me": "The Idea Team's shape. Agents live in agents/*.md (edit those to change what an agent does). This file holds the order of steps and how they connect. After editing it, run: npm run team:ideas",
+  "name": "Idea Team",
+  "emoji": "Lightbulb",
+  "description": "Runs by itself every morning: scans YouTube, the web and Instagram for what is rising in tech and health (fitness, nutrition, meal plans), scores the patterns, writes ranked ideas incl. tech x health crossovers, outlines the top 3 and files them. No approvals.",
+  "mode": "ready",
+  "budgetUsd": 4,
+  "steps": [
+    {
+      "id": "start",
+      "type": "trigger",
+      "label": "Every morning",
+      "col": 0,
+      "row": 0,
+      "inputHint": "Runs daily at 07:00 by itself. Optional lines: focus: …  keywords: …  watch: https://www.youtube.com/@name",
+      "defaultInput": "focus: tech (software engineering, SDE, AI, ML, local AI, developer comedy) and health (fitness, nutrition, meal plans), Hinglish",
+      "mode": "schedule",
+      "cron": "0 7 * * *",
+      "scheduleEnabled": true
+    },
+    {
+      "id": "prepare",
+      "type": "tool",
+      "label": "Prepare",
+      "tool": "ideas_prepare",
+      "args": "{\"request\": \"{{trigger}}\"}",
+      "col": 1,
+      "row": 0
+    },
+    {
+      "id": "yt",
+      "type": "agent",
+      "agentFile": "ideas/agents/youtube-scout.md",
+      "col": 2,
+      "row": -1
+    },
+    {
+      "id": "web",
+      "type": "agent",
+      "agentFile": "ideas/agents/web-scout.md",
+      "col": 2,
+      "row": 0
+    },
+    {
+      "id": "ig",
+      "type": "agent",
+      "agentFile": "ideas/agents/instagram-scout.md",
+      "col": 2,
+      "row": 1
+    },
+    {
+      "id": "analyst",
+      "type": "agent",
+      "agentFile": "ideas/agents/trend-analyst.md",
+      "col": 3,
+      "row": 0
+    },
+    {
+      "id": "writer",
+      "type": "agent",
+      "agentFile": "ideas/agents/idea-writer.md",
+      "col": 4,
+      "row": 0
+    },
+    {
+      "id": "scripter",
+      "type": "agent",
+      "agentFile": "ideas/agents/scriptwriter.md",
+      "col": 5,
+      "row": 0
+    },
+    {
+      "id": "reviewer",
+      "type": "agent",
+      "agentFile": "ideas/agents/idea-reviewer.md",
+      "col": 6,
+      "row": 0
+    },
+    {
+      "id": "archivist",
+      "type": "agent",
+      "agentFile": "ideas/agents/archivist.md",
+      "col": 7,
+      "row": 0
+    },
+    {
+      "id": "done",
+      "type": "output",
+      "label": "Shoot list",
+      "col": 8,
+      "row": 0
+    }
+  ],
+  "edges": [
+    [
+      "start",
+      "prepare"
+    ],
+    [
+      "prepare",
+      "yt"
+    ],
+    [
+      "prepare",
+      "web"
+    ],
+    [
+      "prepare",
+      "ig"
+    ],
+    [
+      "yt",
+      "analyst"
+    ],
+    [
+      "web",
+      "analyst"
+    ],
+    [
+      "ig",
+      "analyst"
+    ],
+    [
+      "analyst",
+      "writer"
+    ],
+    [
+      "writer",
+      "scripter"
+    ],
+    [
+      "scripter",
+      "reviewer"
+    ],
+    [
+      "reviewer",
+      "archivist"
+    ],
+    [
+      "archivist",
+      "done"
+    ]
+  ]
+}

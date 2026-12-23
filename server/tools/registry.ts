@@ -12,9 +12,10 @@ import { socialPlugin } from './social.ts';
 import type { Plugin, ToolContext, ToolImpl } from './types.ts';
 import { videoPlugin } from './video.ts';
 import { contentPlugin } from './content.ts';
+import { trendsPlugin } from './trends.ts';
 import { webPlugin } from './web.ts';
 
-export const plugins: Plugin[] = [webPlugin, filesPlugin, memoryPlugin, videoPlugin, contentPlugin, mediaPlugin, socialPlugin, slidesPlugin, builderPlugin];
+export const plugins: Plugin[] = [webPlugin, trendsPlugin, filesPlugin, memoryPlugin, videoPlugin, contentPlugin, mediaPlugin, socialPlugin, slidesPlugin, builderPlugin];
 
 // ---------- Custom JS tools ----------
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (...args: string[]) => (...a: unknown[]) => Promise<unknown>;
